@@ -1,0 +1,2337 @@
+import tkinter as tk
+from tkinter import ttk, messagebox
+import matplotlib.pyplot as plt
+from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
+from matplotlib.patches import Rectangle
+import random
+
+
+class SchedulingCalculator:
+    def __init__(self, root):
+        self.root = root
+        self.root.title("Preemptive Process Scheduling Calculator")
+        self.root.geometry("1200x850")
+        self.root.minsize(1000, 750)
+       
+        self.colors_ui = {
+            'bg_primary': '#0f172a',       # Dark slate background
+            'bg_secondary': '#1e293b',     # Slightly lighter slate
+            'bg_card': '#334155',          # Card background
+            'bg_hover': '#475569',         # Hover state
+            'accent_primary': '#3b82f6',   # Blue accent
+            'accent_secondary': '#8b5cf6', # Purple accent
+            'accent_success': '#10b981',   # Green for success
+            'accent_warning': '#f59e0b',   # Orange for warnings
+            'accent_danger': '#ef4444',    # Red for errors
+            'text_primary': '#f8fafc',     # White text
+            'text_secondary': '#94a3b8',   # Gray text
+            'text_muted': '#64748b',       # Muted text
+            'border': '#475569',           # Border color
+        }
+       
+        self.root.configure(bg=self.colors_ui['bg_primary'])
+       
+        # Configure style
+        self.style = ttk.Style()
+        self.style.theme_use('clam')
+       
+        self.style.configure('.',
+            background=self.colors_ui['bg_primary'],
+            foreground=self.colors_ui['text_primary'],
+            font=('Segoe UI', 10)
+        )
+       
+        self.style.configure('TFrame', background=self.colors_ui['bg_primary'])
+        self.style.configure('TLabel',
+            background=self.colors_ui['bg_primary'],
+            foreground=self.colors_ui['text_primary']
+        )
+       
+        self.style.configure('Title.TLabel',
+            font=('Segoe UI', 24, 'bold'),
+            foreground=self.colors_ui['text_primary'],
+            background=self.colors_ui['bg_primary'])
+        self.style.configure('Subtitle.TLabel',
+            font=('Segoe UI', 12),
+            foreground=self.colors_ui['text_secondary'],
+            background=self.colors_ui['bg_primary'])
+        self.style.configure('Header.TLabel',
+            font=('Segoe UI', 11, 'bold'),
+            background=self.colors_ui['accent_primary'],
+            foreground=self.colors_ui['text_primary'],
+            padding=(15, 10)
+        )
+        self.style.configure('Card.TFrame',
+            background=self.colors_ui['bg_secondary']
+        )
+       
+        self.style.configure('Primary.TButton',
+            font=('Segoe UI', 11, 'bold'),
+            padding=(24, 12),
+            background=self.colors_ui['accent_primary'],
+            foreground=self.colors_ui['text_primary']
+        )
+        self.style.map('Primary.TButton',
+            background=[('active', '#2563eb'), ('pressed', '#1d4ed8')]
+        )
+       
+        self.style.configure('Secondary.TButton',
+            font=('Segoe UI', 10),
+            padding=(18, 10),
+            background=self.colors_ui['bg_card'],
+            foreground=self.colors_ui['text_primary']
+        )
+        self.style.map('Secondary.TButton',
+            background=[('active', self.colors_ui['bg_hover'])]
+        )
+       
+        self.style.configure('TNotebook',
+            background=self.colors_ui['bg_primary'],
+            borderwidth=0
+        )
+        self.style.configure('TNotebook.Tab',
+            font=('Segoe UI', 10, 'bold'),
+            padding=(20, 10),
+            background=self.colors_ui['bg_secondary'],
+            foreground=self.colors_ui['text_secondary']
+        )
+        self.style.map('TNotebook.Tab',
+            background=[('selected', self.colors_ui['accent_primary'])],
+            foreground=[('selected', self.colors_ui['text_primary'])]
+        )
+       
+        self.style.configure('TEntry',
+            fieldbackground=self.colors_ui['bg_card'],
+            foreground=self.colors_ui['text_primary'],
+            insertcolor=self.colors_ui['text_primary'],
+            padding=(10, 8)
+        )
+       
+        self.style.configure('TRadiobutton',
+            background=self.colors_ui['bg_primary'],
+            foreground=self.colors_ui['text_primary'],
+            font=('Segoe UI', 11)
+        )
+       
+        self.style.configure('TLabelframe',
+            background=self.colors_ui['bg_secondary'],
+            foreground=self.colors_ui['text_primary'],
+            bordercolor=self.colors_ui['border']
+        )
+        self.style.configure('TLabelframe.Label',
+            background=self.colors_ui['bg_secondary'],
+            foreground=self.colors_ui['accent_primary'],
+            font=('Segoe UI', 11, 'bold')
+        )
+       
+        self.style.configure('TCombobox',
+            fieldbackground=self.colors_ui['bg_card'],
+            background=self.colors_ui['bg_card'],
+            foreground=self.colors_ui['text_primary']
+        )
+       
+        self.processes = []
+        self.algorithm = None
+        self.variant = None
+        self.quantum = 2
+       
+        self.naming_convention = "P"
+       
+        self.animation_running = False
+        self.animation_paused = False
+        self.animation_speed = 1000
+        self.current_animation_step = 0
+        self.animation_job = None
+        self.current_result = None
+       
+        self.colors = [
+            '#ef4444', '#f97316', '#f59e0b', '#eab308', '#84cc16',
+            '#22c55e', '#10b981', '#14b8a6', '#06b6d4', '#0ea5e9',
+            '#3b82f6', '#6366f1', '#8b5cf6', '#a78bfa', '#d946ef',
+            '#ec4899', '#f43f5e', '#fb7185', '#fda4af', '#fecdd3',
+            '#a3e635', '#4ade80', '#34d399', '#2dd4bf', '#22d3ee',
+            '#38bdf8', '#60a5fa', '#818cf8', '#a78bfa', '#c084fc',
+            '#e879f9', '#f472b6', '#fb923c', '#facc15', '#a8a29e',
+            '#78716c', '#57534e', '#44403c', '#292524', '#1c1917'
+        ]
+       
+    def create_initial_screen(self):
+        """Create algorithm selection screen with improved UI"""
+        self.clear_window()
+       
+        main_frame = ttk.Frame(self.root, padding="50")
+        main_frame.pack(expand=True, fill='both')
+       
+        header_frame = ttk.Frame(main_frame)
+        header_frame.pack(pady=(0, 40))
+       
+        logo_label = tk.Label(header_frame, text="CPU",
+            font=('Segoe UI', 14, 'bold'),
+            bg=self.colors_ui['accent_primary'],
+            fg=self.colors_ui['text_primary'],
+            padx=15, pady=8)
+        logo_label.pack()
+       
+        title = ttk.Label(header_frame, text="Preemptive Scheduling Calculator", style='Title.TLabel')
+        title.pack(pady=(15, 5))
+       
+        subtitle = ttk.Label(header_frame,
+            text="Select a preemptive CPU scheduling algorithm to simulate",
+            style='Subtitle.TLabel')
+        subtitle.pack()
+       
+        cards_frame = ttk.Frame(main_frame)
+        cards_frame.pack(expand=True)
+       
+        algorithms = [
+            {
+                'name': 'SRTF',
+                'title': 'SRTF (Preemptive SJF)',
+                'desc': 'Shortest Remaining Time First\nPreempts when a shorter job arrives',
+                'color': '#10b981',
+                'icon': 'SRTF'
+            },
+            {
+                'name': 'Priority',
+                'title': 'Preemptive Priority',
+                'desc': 'Priority-based scheduling\nPreempts when higher priority arrives',
+                'color': '#8b5cf6',
+                'icon': 'PRI'
+            },
+            {
+                'name': 'RR',
+                'title': 'Round Robin',
+                'desc': 'Time-sliced scheduling\nEach process gets equal CPU time',
+                'color': '#3b82f6',
+                'icon': 'RR'
+            }
+        ]
+       
+        for algo in algorithms:
+            card = self.create_algorithm_card(cards_frame, algo)
+            card.pack(pady=12, fill='x', padx=20)
+       
+    def create_algorithm_card(self, parent, algo):
+        """Create a styled card for algorithm selection"""
+        card_frame = tk.Frame(parent,
+            bg=self.colors_ui['bg_secondary'],
+            padx=25, pady=20,
+            highlightbackground=self.colors_ui['border'],
+            highlightthickness=1)
+       
+        # Left side - icon badge
+        icon_frame = tk.Frame(card_frame, bg=algo['color'], padx=12, pady=8)
+        icon_frame.pack(side='left', padx=(0, 20))
+       
+        icon_label = tk.Label(icon_frame, text=algo['icon'],
+            font=('Segoe UI', 12, 'bold'),
+            bg=algo['color'], fg='white')
+        icon_label.pack()
+       
+        # Middle - info
+        info_frame = tk.Frame(card_frame, bg=self.colors_ui['bg_secondary'])
+        info_frame.pack(side='left', fill='both', expand=True)
+       
+        title_label = tk.Label(info_frame, text=algo['title'],
+            font=('Segoe UI', 14, 'bold'),
+            bg=self.colors_ui['bg_secondary'],
+            fg=self.colors_ui['text_primary'])
+        title_label.pack(anchor='w')
+       
+        desc_label = tk.Label(info_frame, text=algo['desc'],
+            font=('Segoe UI', 10),
+            bg=self.colors_ui['bg_secondary'],
+            fg=self.colors_ui['text_secondary'],
+            justify='left')
+        desc_label.pack(anchor='w', pady=(5, 0))
+       
+        # Right side - button
+        btn = tk.Button(card_frame, text="Select",
+            font=('Segoe UI', 10, 'bold'),
+            bg=algo['color'], fg='white',
+            activebackground=algo['color'],
+            activeforeground='white',
+            relief='flat',
+            padx=20, pady=8,
+            cursor='hand2',
+            command=lambda a=algo['name']: self.select_algorithm(a))
+        btn.pack(side='right', padx=(20, 0))
+       
+        def on_enter(e):
+            card_frame.configure(highlightbackground=algo['color'], highlightthickness=2)
+        def on_leave(e):
+            card_frame.configure(highlightbackground=self.colors_ui['border'], highlightthickness=1)
+       
+        card_frame.bind('<Enter>', on_enter)
+        card_frame.bind('<Leave>', on_leave)
+       
+        return card_frame
+   
+    def select_algorithm(self, algorithm):
+        """Select algorithm and proceed to configuration"""
+        self.algorithm = algorithm
+        if algorithm == "SRTF":
+            self.create_variant_screen("SRTF", [
+                ("FCFS Tie-break", "v1", "When remaining times are equal, use First Come First Served"),
+                ("Original Burst Tie-break", "v2", "When remaining times are equal, prefer shorter original burst"),
+                ("Process ID Tie-break", "v3", "When remaining times are equal, prefer lower process ID")
+            ])
+        elif algorithm == "Priority":
+            self.create_variant_screen("Preemptive Priority", [
+                ("Lower # = Higher Priority + FCFS", "v1", "Lower number means higher priority, FCFS for ties"),
+                ("Lower # = Higher Priority + SJF", "v2", "Lower number means higher priority, shorter job for ties"),
+                ("Higher # = Higher Priority + FCFS", "v3", "Higher number means higher priority, FCFS for ties"),
+                ("Higher # = Higher Priority + SJF", "v4", "Higher number means higher priority, shorter job for ties")
+            ])
+        elif algorithm == "RR":
+            self.create_rr_config_screen()
+   
+    def create_variant_screen(self, algo_name, variants):
+        """Create variant selection screen"""
+        self.clear_window()
+       
+        main_frame = ttk.Frame(self.root, padding="50")
+        main_frame.pack(expand=True, fill='both')
+       
+        header_frame = ttk.Frame(main_frame)
+        header_frame.pack(fill='x', pady=(0, 30))
+       
+        title = ttk.Label(header_frame, text=f"Configure {algo_name}", style='Title.TLabel')
+        title.pack()
+       
+        subtitle = ttk.Label(header_frame,
+            text="Select how tie-breaking should be handled",
+            style='Subtitle.TLabel')
+        subtitle.pack(pady=(5, 0))
+       
+        self.variant = tk.StringVar(value="v1")
+       
+        variants_frame = tk.Frame(main_frame, bg=self.colors_ui['bg_secondary'], padx=20, pady=20)
+        variants_frame.pack(fill='x', pady=20)
+       
+        for i, (name, value, desc) in enumerate(variants):
+            var_frame = tk.Frame(variants_frame, bg=self.colors_ui['bg_secondary'], pady=12)
+            var_frame.pack(fill='x')
+           
+            rb = tk.Radiobutton(var_frame, text=name,
+                variable=self.variant, value=value,
+                font=('Segoe UI', 11, 'bold'),
+                bg=self.colors_ui['bg_secondary'],
+                fg=self.colors_ui['text_primary'],
+                selectcolor=self.colors_ui['bg_card'],
+                activebackground=self.colors_ui['bg_secondary'],
+                activeforeground=self.colors_ui['text_primary'])
+            rb.pack(anchor='w')
+           
+            desc_label = tk.Label(var_frame, text=desc,
+                font=('Segoe UI', 9),
+                bg=self.colors_ui['bg_secondary'],
+                fg=self.colors_ui['text_muted'])
+            desc_label.pack(anchor='w', padx=(25, 0))
+           
+            if i < len(variants) - 1:
+                separator = tk.Frame(variants_frame, bg=self.colors_ui['border'], height=1)
+                separator.pack(fill='x', pady=(12, 0))
+       
+        btn_frame = ttk.Frame(main_frame)
+        btn_frame.pack(pady=30)
+       
+        back_btn = tk.Button(btn_frame, text="Back",
+            font=('Segoe UI', 10),
+            bg=self.colors_ui['bg_card'], fg=self.colors_ui['text_primary'],
+            activebackground=self.colors_ui['bg_hover'],
+            relief='flat', padx=25, pady=10, cursor='hand2',
+            command=self.create_initial_screen)
+        back_btn.pack(side='left', padx=10)
+       
+        next_btn = tk.Button(btn_frame, text="Next",
+            font=('Segoe UI', 10, 'bold'),
+            bg=self.colors_ui['accent_primary'], fg='white',
+            activebackground='#2563eb',
+            relief='flat', padx=30, pady=10, cursor='hand2',
+            command=self.create_process_count_screen)
+        next_btn.pack(side='left', padx=10)
+   
+    def create_rr_config_screen(self):
+        """Create Round Robin configuration screen"""
+        self.clear_window()
+       
+        main_frame = ttk.Frame(self.root, padding="50")
+        main_frame.pack(expand=True, fill='both')
+       
+        title = ttk.Label(main_frame, text="Configure Round Robin", style='Title.TLabel')
+        title.pack(pady=(0, 30))
+       
+        quantum_card = tk.Frame(main_frame, bg=self.colors_ui['bg_secondary'], padx=30, pady=25)
+        quantum_card.pack(fill='x', pady=20)
+       
+        quantum_label = tk.Label(quantum_card, text="Time Quantum",
+            font=('Segoe UI', 12, 'bold'),
+            bg=self.colors_ui['bg_secondary'],
+            fg=self.colors_ui['text_primary'])
+        quantum_label.pack(anchor='w')
+       
+        quantum_desc = tk.Label(quantum_card, text="Enter the time slice for each process",
+            font=('Segoe UI', 9),
+            bg=self.colors_ui['bg_secondary'],
+            fg=self.colors_ui['text_muted'])
+        quantum_desc.pack(anchor='w', pady=(2, 10))
+       
+        quantum_input_frame = tk.Frame(quantum_card, bg=self.colors_ui['bg_secondary'])
+        quantum_input_frame.pack(anchor='w')
+       
+        self.quantum_var = tk.StringVar(value="2")
+        quantum_entry = tk.Entry(quantum_input_frame,
+            textvariable=self.quantum_var,
+            width=8,
+            font=('Segoe UI', 14),
+            bg=self.colors_ui['bg_card'],
+            fg=self.colors_ui['text_primary'],
+            insertbackground=self.colors_ui['text_primary'],
+            relief='flat',
+            justify='center')
+        quantum_entry.pack(side='left', ipady=8)
+       
+        unit_label = tk.Label(quantum_input_frame, text="time units",
+            font=('Segoe UI', 10),
+            bg=self.colors_ui['bg_secondary'],
+            fg=self.colors_ui['text_muted'])
+        unit_label.pack(side='left', padx=(10, 0))
+       
+        variant_card = tk.Frame(main_frame, bg=self.colors_ui['bg_secondary'], padx=30, pady=25)
+        variant_card.pack(fill='x', pady=10)
+       
+        variant_label = tk.Label(variant_card, text="Select Variant",
+            font=('Segoe UI', 12, 'bold'),
+            bg=self.colors_ui['bg_secondary'],
+            fg=self.colors_ui['text_primary'])
+        variant_label.pack(anchor='w', pady=(0, 15))
+       
+        self.variant = tk.StringVar(value="v1")
+       
+        variants = [
+            ("Standard RR (FIFO)", "v1", "Processes are served in arrival order"),
+            ("RR with SJF Tie-break", "v2", "Shorter jobs are prioritized when multiple arrive together"),
+        ]
+       
+        for name, value, desc in variants:
+            var_frame = tk.Frame(variant_card, bg=self.colors_ui['bg_secondary'], pady=8)
+            var_frame.pack(fill='x')
+           
+            rb = tk.Radiobutton(var_frame, text=name,
+                variable=self.variant, value=value,
+                font=('Segoe UI', 11),
+                bg=self.colors_ui['bg_secondary'],
+                fg=self.colors_ui['text_primary'],
+                selectcolor=self.colors_ui['bg_card'],
+                activebackground=self.colors_ui['bg_secondary'],
+                activeforeground=self.colors_ui['text_primary'])
+            rb.pack(anchor='w')
+           
+            tk.Label(var_frame, text=desc,
+                font=('Segoe UI', 9),
+                bg=self.colors_ui['bg_secondary'],
+                fg=self.colors_ui['text_muted']).pack(anchor='w', padx=(25, 0))
+       
+        btn_frame = ttk.Frame(main_frame)
+        btn_frame.pack(pady=30)
+       
+        back_btn = tk.Button(btn_frame, text="Back",
+            font=('Segoe UI', 10),
+            bg=self.colors_ui['bg_card'], fg=self.colors_ui['text_primary'],
+            activebackground=self.colors_ui['bg_hover'],
+            relief='flat', padx=25, pady=10, cursor='hand2',
+            command=self.create_initial_screen)
+        back_btn.pack(side='left', padx=10)
+       
+        next_btn = tk.Button(btn_frame, text="Next",
+            font=('Segoe UI', 10, 'bold'),
+            bg=self.colors_ui['accent_primary'], fg='white',
+            activebackground='#2563eb',
+            relief='flat', padx=30, pady=10, cursor='hand2',
+            command=self.validate_rr_config)
+        next_btn.pack(side='left', padx=10)
+   
+    def validate_rr_config(self):
+        """Validate Round Robin configuration"""
+        try:
+            self.quantum = int(self.quantum_var.get())
+            if self.quantum <= 0:
+                messagebox.showerror("Invalid Input", "Time quantum must be greater than 0")
+                return
+            self.create_process_count_screen()
+        except ValueError:
+            messagebox.showerror("Invalid Input", "Please enter a valid number for time quantum")
+   
+    def create_process_count_screen(self):
+        """Create process count input screen with naming convention selection"""
+        self.clear_window()
+       
+        main_frame = tk.Frame(self.root, bg=self.colors_ui['bg_primary'], padx=50, pady=30)
+        main_frame.pack(fill='both', expand=True)
+       
+        content_frame = tk.Frame(main_frame, bg=self.colors_ui['bg_primary'])
+        content_frame.pack(fill='both', expand=True)
+       
+        title = tk.Label(content_frame, text="Process Configuration",
+            font=('Segoe UI', 28, 'bold italic'),
+            bg=self.colors_ui['bg_primary'],
+            fg=self.colors_ui['text_primary'])
+        title.pack(pady=(0, 30))
+       
+        naming_card = tk.Frame(content_frame, bg=self.colors_ui['bg_secondary'], padx=30, pady=20)
+        naming_card.pack(fill='x', pady=10)
+       
+        naming_title = tk.Label(naming_card, text="Process Naming Convention",
+            font=('Segoe UI', 11, 'bold'),
+            bg=self.colors_ui['bg_secondary'],
+            fg=self.colors_ui['text_primary'])
+        naming_title.pack(anchor='w', pady=(0, 15))
+       
+        radio_frame = tk.Frame(naming_card, bg=self.colors_ui['bg_secondary'])
+        radio_frame.pack(fill='x')
+       
+        self.naming_var = tk.StringVar(value="P")
+       
+        naming_options = [("P1, P2, P3...", "P"), ("A, B, C...", "A"), ("1, 2, 3...", "N")]
+       
+        for i, (text, value) in enumerate(naming_options):
+            rb = ttk.Radiobutton(radio_frame, text=text, value=value,
+                variable=self.naming_var, style='TRadiobutton',
+                command=self.update_process_preview)
+            rb.pack(side='left', padx=30 if i > 0 else (0, 30))
+       
+        count_card = tk.Frame(content_frame, bg=self.colors_ui['bg_secondary'], padx=30, pady=20)
+        count_card.pack(fill='x', pady=10)
+       
+        count_title = tk.Label(count_card, text="Number of Processes",
+            font=('Segoe UI', 11, 'bold'),
+            bg=self.colors_ui['bg_secondary'],
+            fg=self.colors_ui['text_primary'])
+        count_title.pack(anchor='w')
+       
+        count_desc = tk.Label(count_card, text="Maximum 50 processes, random values will be generated",
+            font=('Segoe UI', 9),
+            bg=self.colors_ui['bg_secondary'],
+            fg=self.colors_ui['text_muted'])
+        count_desc.pack(anchor='w', pady=(2, 15))
+       
+        self.count_var = tk.StringVar(value="4")
+        count_entry = tk.Entry(count_card,
+            textvariable=self.count_var,
+            width=8,
+            font=('Segoe UI', 16),
+            bg=self.colors_ui['bg_card'],
+            fg=self.colors_ui['text_primary'],
+            insertbackground=self.colors_ui['text_primary'],
+            relief='flat',
+            justify='center')
+        count_entry.pack(anchor='w', ipady=8)
+        count_entry.focus()
+       
+        count_entry.bind('<KeyRelease>', lambda e: self.update_process_preview())
+       
+        preview_card = tk.Frame(content_frame, bg=self.colors_ui['bg_secondary'], padx=30, pady=20)
+        preview_card.pack(fill='x', pady=10)
+       
+        preview_title = tk.Label(preview_card, text="Process Sequence Preview",
+            font=('Segoe UI', 11, 'bold'),
+            bg=self.colors_ui['bg_secondary'],
+            fg=self.colors_ui['text_primary'])
+        preview_title.pack(anchor='w', pady=(0, 15))
+       
+        # Scrollable preview area
+        preview_canvas = tk.Canvas(preview_card, height=70,
+            highlightthickness=0,
+            bg=self.colors_ui['bg_card'])
+        preview_scrollbar = ttk.Scrollbar(preview_card, orient="horizontal", command=preview_canvas.xview)
+        self.preview_inner_frame = tk.Frame(preview_canvas, bg=self.colors_ui['bg_card'])
+       
+        self.preview_inner_frame.bind("<Configure>",
+            lambda e: preview_canvas.configure(scrollregion=preview_canvas.bbox("all")))
+        preview_canvas.create_window((0, 0), window=self.preview_inner_frame, anchor="nw")
+        preview_canvas.configure(xscrollcommand=preview_scrollbar.set)
+       
+        preview_canvas.pack(fill='x')
+        preview_scrollbar.pack(fill='x')
+       
+        self.preview_canvas = preview_canvas
+       
+        self.sequence_text_var = tk.StringVar(value="")
+        self.sequence_text_label = tk.Label(preview_card,
+            textvariable=self.sequence_text_var,
+            font=('Segoe UI', 9),
+            bg=self.colors_ui['bg_secondary'],
+            fg=self.colors_ui['text_secondary'],
+            wraplength=600)
+        self.sequence_text_label.pack(pady=(10, 0), anchor='w')
+       
+        # Initial preview update
+        self.update_process_preview()
+       
+        btn_frame = tk.Frame(main_frame, bg=self.colors_ui['bg_primary'], pady=20)
+        btn_frame.pack(side='bottom', fill='x')
+       
+        # Center the buttons
+        btn_container = tk.Frame(btn_frame, bg=self.colors_ui['bg_primary'])
+        btn_container.pack()
+       
+        back_btn = tk.Button(btn_container, text="  Back  ",
+            font=('Segoe UI', 11),
+            bg=self.colors_ui['bg_secondary'], fg=self.colors_ui['text_primary'],
+            activebackground=self.colors_ui['bg_hover'],
+            activeforeground=self.colors_ui['text_primary'],
+            relief='flat', padx=30, pady=12, cursor='hand2',
+            bd=0, highlightthickness=1,
+            highlightbackground=self.colors_ui['border'],
+            command=self.create_initial_screen)
+        back_btn.pack(side='left', padx=15)
+       
+        generate_btn = tk.Button(btn_container, text="  Generate Processes  ",
+            font=('Segoe UI', 11, 'bold'),
+            bg=self.colors_ui['accent_primary'], fg='white',
+            activebackground='#2563eb',
+            activeforeground='white',
+            relief='flat', padx=30, pady=12, cursor='hand2',
+            bd=0,
+            command=self.validate_and_generate)
+        generate_btn.pack(side='left', padx=15)
+   
+    def update_process_preview(self):
+        """Update the process sequence preview based on current settings"""
+        # Clear existing preview
+        for widget in self.preview_inner_frame.winfo_children():
+            widget.destroy()
+       
+        try:
+            count = int(self.count_var.get())
+            if count <= 0:
+                count = 0
+            if count > 50:
+                count = 50
+        except (ValueError, AttributeError):
+            count = 0
+       
+        if count == 0:
+            no_proc_label = tk.Label(self.preview_inner_frame,
+                text="Enter a valid number to see process names",
+                font=('Segoe UI', 10),
+                bg=self.colors_ui['bg_card'],
+                fg=self.colors_ui['text_muted'])
+            no_proc_label.pack(pady=15)
+            if hasattr(self, 'sequence_text_var'):
+                self.sequence_text_var.set("")
+            return
+       
+        naming = self.naming_var.get()
+       
+        process_names = []
+       
+        # Create process badges in sequence
+        for i in range(count):
+            if naming == "P":
+                name = f"P{i + 1}"
+            elif naming == "A":
+                if i < 26:
+                    name = chr(65 + i)
+                else:
+                    first = (i // 26) - 1
+                    second = i % 26
+                    name = chr(65 + first) + chr(65 + second)
+            elif naming == "N": # Changed from '123' to 'N' for numeric naming convention
+                name = str(i + 1)
+            else:
+                name = f"P{i + 1}"
+           
+            process_names.append(name)
+           
+            badge_frame = tk.Frame(self.preview_inner_frame,
+                bg=self.colors[i % len(self.colors)],
+                padx=12, pady=6)
+            badge_frame.pack(side='left', padx=4, pady=12)
+           
+            badge_label = tk.Label(badge_frame, text=name,
+                font=('Segoe UI', 10, 'bold'),
+                bg=self.colors[i % len(self.colors)], fg='white')
+            badge_label.pack()
+           
+            if i < count - 1:
+                arrow_label = tk.Label(self.preview_inner_frame, text="→",
+                    font=('Segoe UI', 14),
+                    fg=self.colors_ui['text_muted'],
+                    bg=self.colors_ui['bg_card'])
+                arrow_label.pack(side='left', padx=2, pady=12)
+       
+        if hasattr(self, 'sequence_text_var'):
+            sequence_str = " → ".join(process_names)
+            self.sequence_text_var.set(f"Sequence: {sequence_str}")
+       
+        # Update scroll region
+        self.preview_inner_frame.update_idletasks()
+        self.preview_canvas.configure(scrollregion=self.preview_canvas.bbox("all"))
+
+    def validate_and_generate(self):
+        """Validate count and generate processes"""
+        try:
+            count = int(self.count_var.get())
+            if count <= 0:
+                messagebox.showerror("Invalid Input", "Number of processes must be greater than 0")
+                return
+            if count > 50:
+                messagebox.showerror("Invalid Input", "Maximum 50 processes allowed")
+                return
+            self.naming_convention = self.naming_var.get()
+            self.generate_processes(count)
+            self.create_table_screen()
+        except ValueError:
+            messagebox.showerror("Invalid Input", "Please enter a valid number")
+   
+    def get_process_name(self, index):
+        """Generate process name based on selected naming convention"""
+        if self.naming_convention == "P":
+            return f"P{index + 1}"
+        elif self.naming_convention == "A":
+            if index < 26:
+                return chr(65 + index)
+            else:
+                first = (index // 26) - 1
+                second = index % 26
+                return chr(65 + first) + chr(65 + second)
+        elif self.naming_convention == "N": # Changed from '123' to 'N'
+            return str(index + 1)
+        return f"P{index + 1}"
+   
+    def generate_processes(self, count):
+        """Generate random processes with selected naming convention"""
+        self.processes = []
+        for i in range(count):
+            self.processes.append({
+                'Process': self.get_process_name(i),
+                'Arrival Time': random.randint(0, 8),
+                'Burst Time': random.randint(1, 8),
+                'Priority': random.randint(1, 5)
+            })
+        for i, proc in enumerate(self.processes):
+            proc['_index'] = i
+        self.processes.sort(key=lambda x: (x['Arrival Time'], x['_index']))
+       
+    def regenerate_processes(self):
+        """Regenerate processes and display table"""
+        if not self.processes:
+            messagebox.showwarning("No Processes", "No processes were generated initially.")
+            return
+        self.generate_processes(len(self.processes))
+        self.create_table_screen()
+   
+    def create_table_screen(self):
+        """Create editable process table"""
+        self.clear_window()
+       
+        main_frame = ttk.Frame(self.root, padding="30")
+        main_frame.pack(fill='both', expand=True)
+       
+        header_frame = tk.Frame(main_frame, bg=self.colors_ui['bg_primary'])
+        header_frame.pack(fill='x', pady=(0, 20))
+       
+        algo_names = {'SRTF': 'SRTF (Preemptive SJF)', 'Priority': 'Preemptive Priority', 'RR': 'Round Robin'}
+       
+        title = tk.Label(header_frame, text=f"{algo_names[self.algorithm]} - Process Data",
+            font=('Segoe UI', 20, 'bold'),
+            bg=self.colors_ui['bg_primary'],
+            fg=self.colors_ui['text_primary'])
+        title.pack(anchor='w')
+       
+        variant_text = f"Variant: {self.variant.get()}"
+        if self.algorithm == 'RR':
+            variant_text += f" | Quantum: {self.quantum}"
+       
+        subtitle = tk.Label(header_frame, text=variant_text,
+            font=('Segoe UI', 11),
+            bg=self.colors_ui['bg_primary'],
+            fg=self.colors_ui['text_secondary'])
+        subtitle.pack(anchor='w', pady=(5, 0))
+       
+        # Get sorted processes for display
+        sorted_procs = sorted(self.processes, key=lambda x: x.get('_index', 0))
+        first_proc = sorted_procs[0]['Process'] if sorted_procs else ''
+        last_proc = sorted_procs[-1]['Process'] if sorted_procs else ''
+       
+        seq_info = tk.Label(header_frame,
+            text=f"Processes displayed in sequence order ({first_proc} to {last_proc})",
+            font=('Segoe UI', 9),
+            bg=self.colors_ui['bg_primary'],
+            fg=self.colors_ui['text_muted'])
+        seq_info.pack(anchor='w', pady=(5, 0))
+       
+        table_container = tk.Frame(main_frame, bg=self.colors_ui['bg_secondary'])
+        table_container.pack(fill='both', expand=True, pady=10)
+       
+        # Create canvas with scrollbar
+        canvas = tk.Canvas(table_container, highlightthickness=0, bg=self.colors_ui['bg_secondary'])
+        scrollbar = ttk.Scrollbar(table_container, orient="vertical", command=canvas.yview)
+        scrollable_frame = tk.Frame(canvas, bg=self.colors_ui['bg_secondary'])
+       
+        scrollable_frame.bind("<Configure>", lambda e: canvas.configure(scrollregion=canvas.bbox("all")))
+        canvas.create_window((0, 0), window=scrollable_frame, anchor="nw")
+        canvas.configure(yscrollcommand=scrollbar.set)
+       
+        # Table headers
+        self.table_entries = {}
+       
+        columns = ['#', 'Process', 'Arrival Time', 'Burst Time']
+        if self.algorithm == 'Priority':
+            columns.append('Priority')
+       
+        for col_idx, col_name in enumerate(columns):
+            header = tk.Label(scrollable_frame, text=col_name,
+                font=('Segoe UI', 10, 'bold'),
+                bg=self.colors_ui['accent_primary'],
+                fg='white',
+                padx=20, pady=12)
+            header.grid(row=0, column=col_idx, sticky='nsew', padx=1, pady=1)
+       
+        sorted_processes = sorted(self.processes, key=lambda x: x.get('_index', 0))
+       
+        for row_idx, proc in enumerate(sorted_processes, 1):
+            row_bg = self.colors_ui['bg_card'] if row_idx % 2 == 0 else self.colors_ui['bg_secondary']
+           
+            # Sequence number
+            seq_frame = tk.Frame(scrollable_frame, bg=row_bg, padx=15, pady=10)
+            seq_frame.grid(row=row_idx, column=0, sticky='nsew', padx=1, pady=1)
+            seq_label = tk.Label(seq_frame, text=str(row_idx),
+                font=('Segoe UI', 10),
+                bg=row_bg, fg=self.colors_ui['text_muted'])
+            seq_label.pack()
+           
+            # Process name with color badge
+            color_idx = proc.get('_index', row_idx - 1)
+            proc_frame = tk.Frame(scrollable_frame, bg=row_bg, padx=15, pady=10)
+            proc_frame.grid(row=row_idx, column=1, sticky='nsew', padx=1, pady=1)
+           
+            badge = tk.Frame(proc_frame, bg=self.colors[color_idx % len(self.colors)], padx=12, pady=4)
+            badge.pack()
+            proc_label = tk.Label(badge, text=proc['Process'],
+                font=('Segoe UI', 10, 'bold'),
+                bg=self.colors[color_idx % len(self.colors)], fg='white')
+            proc_label.pack()
+           
+            # Arrival time entry
+            arrival_frame = tk.Frame(scrollable_frame, bg=row_bg, padx=10, pady=8)
+            arrival_frame.grid(row=row_idx, column=2, sticky='nsew', padx=1, pady=1)
+            arrival_entry = tk.Entry(arrival_frame, width=10,
+                font=('Segoe UI', 11),
+                justify='center',
+                bg=self.colors_ui['bg_primary'],
+                fg=self.colors_ui['text_primary'],
+                insertbackground=self.colors_ui['text_primary'],
+                relief='flat')
+            arrival_entry.insert(0, str(proc['Arrival Time']))
+            arrival_entry.pack(ipady=5)
+            self.table_entries[f"{proc['Process']}_arrival"] = arrival_entry
+           
+            # Burst time entry
+            burst_frame = tk.Frame(scrollable_frame, bg=row_bg, padx=10, pady=8)
+            burst_frame.grid(row=row_idx, column=3, sticky='nsew', padx=1, pady=1)
+            burst_entry = tk.Entry(burst_frame, width=10,
+                font=('Segoe UI', 11),
+                justify='center',
+                bg=self.colors_ui['bg_primary'],
+                fg=self.colors_ui['text_primary'],
+                insertbackground=self.colors_ui['text_primary'],
+                relief='flat')
+            burst_entry.insert(0, str(proc['Burst Time']))
+            burst_entry.pack(ipady=5)
+            self.table_entries[f"{proc['Process']}_burst"] = burst_entry
+           
+            # Priority (if applicable)
+            if self.algorithm == 'Priority':
+                priority_frame = tk.Frame(scrollable_frame, bg=row_bg, padx=10, pady=8)
+                priority_frame.grid(row=row_idx, column=4, sticky='nsew', padx=1, pady=1)
+                priority_entry = tk.Entry(priority_frame, width=10,
+                    font=('Segoe UI', 11),
+                    justify='center',
+                    bg=self.colors_ui['bg_primary'],
+                    fg=self.colors_ui['text_primary'],
+                    insertbackground=self.colors_ui['text_primary'],
+                    relief='flat')
+                priority_entry.insert(0, str(proc['Priority']))
+                priority_entry.pack(ipady=5)
+                self.table_entries[f"{proc['Process']}_priority"] = priority_entry
+       
+        # Configure column weights
+        for col_idx in range(len(columns)):
+            scrollable_frame.columnconfigure(col_idx, weight=1)
+       
+        canvas.pack(side='left', fill='both', expand=True)
+        scrollbar.pack(side='right', fill='y')
+       
+        btn_frame = tk.Frame(main_frame, bg=self.colors_ui['bg_primary'])
+        btn_frame.pack(pady=20)
+       
+        back_btn = tk.Button(btn_frame, text="Back",
+            font=('Segoe UI', 10),
+            bg=self.colors_ui['bg_card'], fg=self.colors_ui['text_primary'],
+            activebackground=self.colors_ui['bg_hover'],
+            relief='flat', padx=25, pady=10, cursor='hand2',
+            command=self.create_process_count_screen)
+        back_btn.pack(side='left', padx=10)
+       
+        regen_btn = tk.Button(btn_frame, text="Regenerate",
+            font=('Segoe UI', 10),
+            bg=self.colors_ui['accent_warning'], fg='white',
+            activebackground='#d97706',
+            relief='flat', padx=25, pady=10, cursor='hand2',
+            command=lambda: [self.generate_processes(len(self.processes)), self.create_table_screen()])
+        regen_btn.pack(side='left', padx=10)
+       
+        calc_btn = tk.Button(btn_frame, text="Calculate",
+            font=('Segoe UI', 10, 'bold'),
+            bg=self.colors_ui['accent_success'], fg='white',
+            activebackground='#059669',
+            relief='flat', padx=30, pady=10, cursor='hand2',
+            command=self.calculate_scheduling)
+        calc_btn.pack(side='left', padx=10)
+   
+    def calculate_scheduling(self):
+        """Calculate scheduling based on selected algorithm"""
+        try:
+            for proc in self.processes:
+                proc['Arrival Time'] = int(self.table_entries[f"{proc['Process']}_arrival"].get())
+                proc['Burst Time'] = int(self.table_entries[f"{proc['Process']}_burst"].get())
+                if proc['Burst Time'] <= 0:
+                    messagebox.showerror("Invalid Input", f"Burst time for {proc['Process']} must be greater than 0")
+                    return
+                if self.algorithm == 'Priority':
+                    proc['Priority'] = int(self.table_entries[f"{proc['Process']}_priority"].get())
+        except ValueError:
+            messagebox.showerror("Invalid Input", "Please enter valid integer values")
+            return
+       
+        variant = self.variant.get() if self.variant else "v1"
+       
+        if self.algorithm == "SRTF":
+            result = self.srtf_scheduling(variant)
+        elif self.algorithm == "Priority":
+            result = self.priority_scheduling(variant)
+        elif self.algorithm == "RR":
+            result = self.round_robin_scheduling(variant)
+       
+        self.display_results(result)
+   
+    def srtf_scheduling(self, variant="v1"):
+        """SRTF (Shortest Remaining Time First) - Preemptive SJF with accurate tracking"""
+        gantt_chart = []
+        current_time = 0
+        completion_times = {}
+        remaining_burst = {proc['Process']: proc['Burst Time'] for proc in self.processes}
+        original_burst = {proc['Process']: proc['Burst Time'] for proc in self.processes}
+        arrival_order = {proc['Process']: i for i, proc in enumerate(sorted(self.processes, key=lambda x: x['Arrival Time']))}
+        processes_completed = set()
+        n = len(self.processes)
+       
+        ready_queue_timeline = []
+       
+        while len(processes_completed) < n:
+            available = [p for p in self.processes
+                        if p['Arrival Time'] <= current_time
+                        and p['Process'] not in processes_completed]
+           
+            if not available:
+                next_arrival = min(p['Arrival Time'] for p in self.processes
+                                  if p['Process'] not in processes_completed)
+                current_time = next_arrival
+                continue
+           
+            if variant == "v1":
+                selected = min(available, key=lambda x: (remaining_burst[x['Process']], arrival_order[x['Process']]))
+            elif variant == "v2":
+                selected = min(available, key=lambda x: (remaining_burst[x['Process']], original_burst[x['Process']], arrival_order[x['Process']]))
+            elif variant == "v3":
+                selected = min(available, key=lambda x: (remaining_burst[x['Process']], x['Process']))
+            else:
+                selected = min(available, key=lambda x: remaining_burst[x['Process']])
+           
+            next_events = [p['Arrival Time'] for p in self.processes
+                          if p['Arrival Time'] > current_time
+                          and p['Process'] not in processes_completed]
+           
+            if next_events:
+                next_event = min(next_events)
+                run_time = min(remaining_burst[selected['Process']], next_event - current_time)
+            else:
+                run_time = remaining_burst[selected['Process']]
+           
+            gantt_chart.append({
+                'Process': selected['Process'],
+                'Start': current_time,
+                'End': current_time + run_time
+            })
+           
+            ready_queue_timeline.append({
+                'Time': current_time,
+                'Queue': [p['Process'] for p in available],
+                'Running': selected['Process']
+            })
+           
+            remaining_burst[selected['Process']] -= run_time
+            current_time += run_time
+           
+            if remaining_burst[selected['Process']] == 0:
+                processes_completed.add(selected['Process'])
+                completion_times[selected['Process']] = current_time
+       
+        ready_queue_timeline.append({
+            'Time': current_time,
+            'Queue': [],
+            'Running': None,
+            'Event': 'All processes completed'
+        })
+       
+        gantt_chart = self.consolidate_gantt(gantt_chart)
+       
+        waiting_times = {}
+        turnaround_times = {}
+       
+        for proc in self.processes:
+            name = proc['Process']
+            turnaround_times[name] = completion_times[name] - proc['Arrival Time']
+            waiting_times[name] = turnaround_times[name] - proc['Burst Time']
+       
+        return {
+            'gantt_chart': gantt_chart,
+            'waiting_times': waiting_times,
+            'turnaround_times': turnaround_times,
+            'completion_time': current_time,
+            'completion_times': completion_times,
+            'ready_queue_timeline': ready_queue_timeline
+        }
+   
+    def priority_scheduling(self, variant="v1"):
+        """Preemptive Priority Scheduling with accurate tracking"""
+        gantt_chart = []
+        current_time = 0
+        completion_times = {}
+        remaining_burst = {proc['Process']: proc['Burst Time'] for proc in self.processes}
+        original_burst = {proc['Process']: proc['Burst Time'] for proc in self.processes}
+        arrival_order = {proc['Process']: i for i, proc in enumerate(sorted(self.processes, key=lambda x: x['Arrival Time']))}
+        processes_completed = set()
+        n = len(self.processes)
+       
+        ready_queue_timeline = []
+       
+        while len(processes_completed) < n:
+            available = [p for p in self.processes
+                        if p['Arrival Time'] <= current_time
+                        and p['Process'] not in processes_completed]
+           
+            if not available:
+                next_arrival = min(p['Arrival Time'] for p in self.processes
+                                  if p['Process'] not in processes_completed)
+                current_time = next_arrival
+                continue
+           
+            if variant == "v1":
+                selected = min(available, key=lambda x: (x['Priority'], arrival_order[x['Process']]))
+            elif variant == "v2":
+                selected = min(available, key=lambda x: (x['Priority'], remaining_burst[x['Process']], arrival_order[x['Process']]))
+            elif variant == "v3":
+                selected = max(available, key=lambda x: (x['Priority'], -arrival_order[x['Process']]))
+            elif variant == "v4":
+                selected = max(available, key=lambda x: (x['Priority'], -remaining_burst[x['Process']], -arrival_order[x['Process']]))
+            else:
+                selected = available[0]
+           
+            next_events = [p['Arrival Time'] for p in self.processes
+                          if p['Arrival Time'] > current_time
+                          and p['Process'] not in processes_completed]
+           
+            if next_events:
+                next_event = min(next_events)
+                run_time = min(remaining_burst[selected['Process']], next_event - current_time)
+            else:
+                run_time = remaining_burst[selected['Process']]
+           
+            gantt_chart.append({
+                'Process': selected['Process'],
+                'Start': current_time,
+                'End': current_time + run_time
+            })
+           
+            ready_queue_timeline.append({
+                'Time': current_time,
+                'Queue': [p['Process'] for p in available],
+                'Running': selected['Process']
+            })
+           
+            remaining_burst[selected['Process']] -= run_time
+            current_time += run_time
+           
+            if remaining_burst[selected['Process']] == 0:
+                processes_completed.add(selected['Process'])
+                completion_times[selected['Process']] = current_time
+       
+        ready_queue_timeline.append({
+            'Time': current_time,
+            'Queue': [],
+            'Running': None,
+            'Event': 'All processes completed'
+        })
+       
+        gantt_chart = self.consolidate_gantt(gantt_chart)
+       
+        waiting_times = {}
+        turnaround_times = {}
+       
+        for proc in self.processes:
+            name = proc['Process']
+            turnaround_times[name] = completion_times[name] - proc['Arrival Time']
+            waiting_times[name] = turnaround_times[name] - proc['Burst Time']
+       
+        return {
+            'gantt_chart': gantt_chart,
+            'waiting_times': waiting_times,
+            'turnaround_times': turnaround_times,
+            'completion_time': current_time,
+            'completion_times': completion_times,
+            'ready_queue_timeline': ready_queue_timeline
+        }
+   
+    def round_robin_scheduling(self, variant="v1"):
+        """Round Robin scheduling - inherently preemptive"""
+        gantt_chart = []
+        current_time = 0
+        completion_times = {}
+        remaining_burst = {proc['Process']: proc['Burst Time'] for proc in self.processes}
+        original_burst = {proc['Process']: proc['Burst Time'] for proc in self.processes}
+        processes_completed = set()
+        n = len(self.processes)
+       
+        ready_queue = []
+        ready_queue_timeline = []
+       
+        sorted_processes = sorted(self.processes, key=lambda x: (x['Arrival Time'], x['Process']))
+       
+        while len(processes_completed) < n:
+            new_arrivals = [p for p in sorted_processes
+                          if p['Arrival Time'] <= current_time
+                          and p['Process'] not in processes_completed
+                          and p not in ready_queue]
+           
+            if variant == "v2":
+                new_arrivals.sort(key=lambda x: (original_burst[x['Process']], x['Process']))
+           
+            ready_queue.extend(new_arrivals)
+           
+            if not ready_queue:
+                next_arrival = min(p['Arrival Time'] for p in self.processes
+                                  if p['Process'] not in processes_completed)
+                current_time = next_arrival
+                continue
+           
+            selected = ready_queue.pop(0)
+           
+            execute_time = min(self.quantum, remaining_burst[selected['Process']])
+           
+            gantt_chart.append({
+                'Process': selected['Process'],
+                'Start': current_time,
+                'End': current_time + execute_time
+            })
+           
+            ready_queue_timeline.append({
+                'Time': current_time,
+                'Queue': [selected['Process']] + [p['Process'] for p in ready_queue],
+                'Running': selected['Process']
+            })
+           
+            remaining_burst[selected['Process']] -= execute_time
+            current_time += execute_time
+           
+            mid_arrivals = [p for p in sorted_processes
+                          if p['Arrival Time'] > current_time - execute_time
+                          and p['Arrival Time'] <= current_time
+                          and p['Process'] not in processes_completed
+                          and p not in ready_queue
+                          and p != selected]
+           
+            if variant == "v2":
+                mid_arrivals.sort(key=lambda x: (original_burst[x['Process']], x['Process']))
+           
+            ready_queue.extend(mid_arrivals)
+           
+            if remaining_burst[selected['Process']] == 0:
+                processes_completed.add(selected['Process'])
+                completion_times[selected['Process']] = current_time
+            else:
+                ready_queue.append(selected)
+       
+        ready_queue_timeline.append({
+            'Time': current_time,
+            'Queue': [],
+            'Running': None,
+            'Event': 'All processes completed'
+        })
+       
+        gantt_chart = self.consolidate_gantt(gantt_chart)
+       
+        waiting_times = {}
+        turnaround_times = {}
+       
+        for proc in self.processes:
+            name = proc['Process']
+            turnaround_times[name] = completion_times[name] - proc['Arrival Time']
+            waiting_times[name] = turnaround_times[name] - proc['Burst Time']
+       
+        return {
+            'gantt_chart': gantt_chart,
+            'waiting_times': waiting_times,
+            'turnaround_times': turnaround_times,
+            'completion_time': current_time,
+            'completion_times': completion_times,
+            'ready_queue_timeline': ready_queue_timeline
+        }
+   
+    def consolidate_gantt(self, gantt_chart):
+        """Consolidate consecutive executions of the same process"""
+        if not gantt_chart:
+            return gantt_chart
+       
+        consolidated = [gantt_chart[0].copy()]
+       
+        for entry in gantt_chart[1:]:
+            if entry['Process'] == consolidated[-1]['Process'] and entry['Start'] == consolidated[-1]['End']:
+                consolidated[-1]['End'] = entry['End']
+            else:
+                consolidated.append(entry.copy())
+       
+        return consolidated
+   
+    def display_results(self, result):
+        """Display results with tabbed interface"""
+        self.clear_window()
+       
+        self.current_result = result
+       
+        main_frame = tk.Frame(self.root, bg=self.colors_ui['bg_primary'], padx=25, pady=20)
+        main_frame.pack(expand=True, fill='both')
+       
+        header_frame = tk.Frame(main_frame, bg=self.colors_ui['bg_primary'])
+        header_frame.pack(fill='x', pady=(0, 15))
+       
+        algo_names = {'SRTF': 'SRTF (Preemptive SJF)', 'Priority': 'Preemptive Priority', 'RR': 'Round Robin'}
+        title = tk.Label(header_frame, text=f"Results: {algo_names[self.algorithm]}",
+            font=('Segoe UI', 22, 'bold'),
+            bg=self.colors_ui['bg_primary'],
+            fg=self.colors_ui['text_primary'])
+        title.pack(side='left')
+       
+        btn_frame = tk.Frame(header_frame, bg=self.colors_ui['bg_primary'])
+        btn_frame.pack(side='right')
+       
+        edit_btn = tk.Button(btn_frame, text="Edit Processes",
+            font=('Segoe UI', 9),
+            bg=self.colors_ui['accent_warning'], fg='white',
+            activebackground='#d97706',
+            relief='flat', padx=15, pady=8, cursor='hand2',
+            command=self.create_table_screen)
+        edit_btn.pack(side='left', padx=5)
+       
+        new_btn = tk.Button(btn_frame, text="New Processes",
+            font=('Segoe UI', 9),
+            bg=self.colors_ui['bg_card'], fg=self.colors_ui['text_primary'],
+            activebackground=self.colors_ui['bg_hover'],
+            relief='flat', padx=15, pady=8, cursor='hand2',
+            command=self.regenerate_processes)
+        new_btn.pack(side='left', padx=5)
+       
+        algo_btn = tk.Button(btn_frame, text="Change Algorithm",
+            font=('Segoe UI', 9),
+            bg=self.colors_ui['accent_primary'], fg='white',
+            activebackground='#2563eb',
+            relief='flat', padx=15, pady=8, cursor='hand2',
+            command=self.create_initial_screen)
+        algo_btn.pack(side='left', padx=5)
+       
+        notebook = ttk.Notebook(main_frame)
+        notebook.pack(expand=True, fill='both', pady=(10, 0))
+       
+        animation_tab = tk.Frame(notebook, bg=self.colors_ui['bg_primary'], padx=15, pady=15)
+        notebook.add(animation_tab, text="  Animation  ")
+        self.create_animation_view(animation_tab, result)
+       
+        gantt_queue_tab = tk.Frame(notebook, bg=self.colors_ui['bg_primary'], padx=15, pady=15)
+        notebook.add(gantt_queue_tab, text="  Gantt Chart & Ready Queue  ")
+        self.create_gantt_and_queue_view(gantt_queue_tab, result)
+       
+        table_tab = tk.Frame(notebook, bg=self.colors_ui['bg_primary'], padx=15, pady=15)
+        notebook.add(table_tab, text="  Results Table  ")
+        self.create_results_table(table_tab, result)
+       
+        summary_tab = tk.Frame(notebook, bg=self.colors_ui['bg_primary'], padx=15, pady=15)
+        notebook.add(summary_tab, text="  Summary  ")
+        self.create_summary(summary_tab, result)
+       
+        steps_tab = tk.Frame(notebook, bg=self.colors_ui['bg_primary'], padx=15, pady=15)
+        notebook.add(steps_tab, text="  Calculation Steps  ")
+        self.create_calculation_steps(steps_tab, result)
+
+    def create_gantt_and_queue_view(self, parent, result):
+        """Create combined Gantt Chart and Ready Queue display"""
+        container = tk.Frame(parent, bg=self.colors_ui['bg_primary'])
+        container.pack(fill='both', expand=True)
+       
+        canvas = tk.Canvas(container, highlightthickness=0, bg=self.colors_ui['bg_primary'])
+        scrollbar_y = ttk.Scrollbar(container, orient="vertical", command=canvas.yview)
+        scrollable_frame = tk.Frame(canvas, bg=self.colors_ui['bg_primary'])
+       
+        scrollable_frame.bind("<Configure>", lambda e: canvas.configure(scrollregion=canvas.bbox("all")))
+        canvas.create_window((0, 0), window=scrollable_frame, anchor="nw")
+        canvas.configure(yscrollcommand=scrollbar_y.set)
+       
+        gantt_section = tk.Frame(scrollable_frame, bg=self.colors_ui['bg_secondary'], padx=15, pady=15)
+        gantt_section.pack(fill='x', padx=5, pady=(5, 15))
+       
+        gantt_title = tk.Label(gantt_section, text="Gantt Chart",
+            font=('Segoe UI', 12, 'bold'),
+            bg=self.colors_ui['bg_secondary'],
+            fg=self.colors_ui['accent_primary'])
+        gantt_title.pack(anchor='w', pady=(0, 10))
+       
+        # Matplotlib figure with dark theme
+        fig, ax = plt.subplots(figsize=(10, 3))
+        fig.patch.set_facecolor(self.colors_ui['bg_secondary'])
+        ax.set_facecolor(self.colors_ui['bg_card'])
+        self.draw_gantt_chart(ax, result['gantt_chart'], result['completion_time'])
+       
+        gantt_canvas = FigureCanvasTkAgg(fig, gantt_section)
+        gantt_canvas.draw()
+        gantt_canvas.get_tk_widget().pack(fill='x', expand=True)
+       
+        queue_section = tk.Frame(scrollable_frame, bg=self.colors_ui['bg_secondary'], padx=15, pady=15)
+        queue_section.pack(fill='both', expand=True, padx=5, pady=(0, 5))
+       
+        queue_title = tk.Label(queue_section, text="Ready Queue Timeline",
+            font=('Segoe UI', 12, 'bold'),
+            bg=self.colors_ui['bg_secondary'],
+            fg=self.colors_ui['accent_primary'])
+        queue_title.pack(anchor='w')
+       
+        subtitle = tk.Label(queue_section,
+            text="Shows which processes are in the ready queue at each scheduling decision point",
+            font=('Segoe UI', 9),
+            bg=self.colors_ui['bg_secondary'],
+            fg=self.colors_ui['text_muted'])
+        subtitle.pack(anchor='w', pady=(2, 15))
+       
+        # Create color mapping
+        process_colors = {}
+        for i, proc in enumerate(self.processes):
+            color_idx = proc.get('_index', i)
+            process_colors[proc['Process']] = self.colors[color_idx % len(self.colors)]
+       
+        num_processes = len(self.processes)
+        queue_col_width = max(300, num_processes * 55 + 100)
+       
+        # Table frame for ready queue
+        table_frame = tk.Frame(queue_section, bg=self.colors_ui['bg_secondary'])
+        table_frame.pack(fill='both', expand=True)
+       
+        headers = ['Time', 'Running Process', 'Ready Queue (Waiting)', 'Event']
+        col_widths = [80, 150, queue_col_width, 250]
+       
+        for col_idx, (header, width) in enumerate(zip(headers, col_widths)):
+            header_frame = tk.Frame(table_frame, bg=self.colors_ui['accent_primary'], width=width, height=40)
+            header_frame.grid(row=0, column=col_idx, sticky='nsew', padx=1, pady=1)
+            header_frame.grid_propagate(False)
+            tk.Label(header_frame, text=header, font=('Segoe UI', 10, 'bold'),
+                    bg=self.colors_ui['accent_primary'], fg='white').place(relx=0.5, rely=0.5, anchor='center')
+       
+        timeline = result.get('ready_queue_timeline', [])
+       
+        for row_idx, entry in enumerate(timeline, 1):
+            time_val = entry['Time']
+            running = entry['Running']
+            queue = entry['Queue']
+            waiting = [p for p in queue if p != running]
+           
+            row_bg = self.colors_ui['bg_card'] if row_idx % 2 == 0 else self.colors_ui['bg_secondary']
+           
+            event = ""
+            if row_idx == 1:
+                event = f"{running} starts execution" if running else "System starts"
+            else:
+                prev_entry = timeline[row_idx - 2]
+                prev_running = prev_entry['Running']
+                if running != prev_running:
+                    if not prev_running:
+                        event = f"{running} starts execution"
+                    elif not running:
+                        event = f"{prev_running} completed, CPU idle"
+                    elif prev_running not in waiting and prev_running != running:
+                        event = f"{prev_running} completed, {running} starts"
+                    elif prev_running in waiting:
+                        event = f"{prev_running} preempted, {running} starts"
+                    else:
+                        event = f"Transition to {running}"
+                else:
+                    event = f"{running} continues execution" if running else "CPU idle"
+
+            if entry.get('Event') == 'All processes completed':
+                event = "All processes completed"
+                running = None
+           
+            # Time cell
+            time_frame = tk.Frame(table_frame, bg=row_bg, width=col_widths[0], height=45)
+            time_frame.grid(row=row_idx, column=0, sticky='nsew', padx=1, pady=1)
+            time_frame.grid_propagate(False)
+            tk.Label(time_frame, text=f"t = {time_val}", font=('Segoe UI', 10, 'bold'),
+                    bg=row_bg, fg=self.colors_ui['text_primary']).place(relx=0.5, rely=0.5, anchor='center')
+           
+            # Running process cell
+            running_frame = tk.Frame(table_frame, bg=row_bg, width=col_widths[1], height=45)
+            running_frame.grid(row=row_idx, column=1, sticky='nsew', padx=1, pady=1)
+            running_frame.grid_propagate(False)
+           
+            if running:
+                color = process_colors.get(running, '#666')
+                badge = tk.Frame(running_frame, bg=color, padx=12, pady=4)
+                badge.place(relx=0.5, rely=0.5, anchor='center')
+                tk.Label(badge, text=running, font=('Segoe UI', 10, 'bold'),
+                        bg=color, fg='white').pack()
+            else:
+                tk.Label(running_frame, text="--", font=('Segoe UI', 10),
+                        bg=row_bg, fg=self.colors_ui['text_muted']).place(relx=0.5, rely=0.5, anchor='center')
+           
+            queue_frame = tk.Frame(table_frame, bg=row_bg, width=col_widths[2], height=45)
+            queue_frame.grid(row=row_idx, column=2, sticky='nsew', padx=1, pady=1)
+           
+            # Inner frame for queue items - uses pack for natural flow
+            queue_inner = tk.Frame(queue_frame, bg=row_bg)
+            queue_inner.place(relx=0.02, rely=0.5, anchor='w')
+           
+            if waiting:
+                for i, proc_name in enumerate(waiting):
+                    color = process_colors.get(proc_name, '#666')
+                    proc_badge = tk.Frame(queue_inner, bg=color, padx=8, pady=2)
+                    proc_badge.pack(side='left', padx=2)
+                    tk.Label(proc_badge, text=proc_name, font=('Segoe UI', 9, 'bold'),
+                            bg=color, fg='white').pack()
+            else:
+                tk.Label(queue_inner, text="(empty)", font=('Segoe UI', 9, 'italic'),
+                        bg=row_bg, fg=self.colors_ui['text_muted']).pack()
+           
+            # Event cell
+            event_frame = tk.Frame(table_frame, bg=row_bg, width=col_widths[3], height=45)
+            event_frame.grid(row=row_idx, column=3, sticky='nsew', padx=1, pady=1)
+            event_frame.grid_propagate(False)
+            tk.Label(event_frame, text=event, font=('Segoe UI', 9),
+                    bg=row_bg, fg=self.colors_ui['text_secondary'],
+                    wraplength=col_widths[3]-20).place(relx=0.5, rely=0.5, anchor='center')
+       
+        legend_frame = tk.Frame(queue_section, bg=self.colors_ui['bg_secondary'])
+        legend_frame.pack(fill='x', pady=(15, 0))
+       
+        tk.Label(legend_frame, text="Legend: ", font=('Segoe UI', 10, 'bold'),
+                bg=self.colors_ui['bg_secondary'], fg=self.colors_ui['text_primary']).pack(side='left')
+       
+        for proc in self.processes:
+            color = process_colors[proc['Process']]
+            badge = tk.Frame(legend_frame, bg=color, padx=6, pady=2)
+            badge.pack(side='left', padx=3)
+            tk.Label(badge, text=proc['Process'], font=('Segoe UI', 8),
+                    bg=color, fg='white').pack()
+       
+        scrollbar_y.pack(side='right', fill='y')
+        canvas.pack(side='left', fill='both', expand=True)
+
+    def create_animation_view(self, parent, result):
+        """Create animated visualization of scheduling"""
+        control_frame = tk.Frame(parent, bg=self.colors_ui['bg_secondary'], padx=15, pady=12)
+        control_frame.pack(fill='x', pady=(0, 15))
+       
+        # Play/Pause button
+        self.play_btn = tk.Button(control_frame, text="Play",
+            font=('Segoe UI', 10, 'bold'),
+            bg=self.colors_ui['accent_success'], fg='white',
+            activebackground='#059669',
+            relief='flat', padx=20, pady=8, cursor='hand2',
+            command=self.toggle_animation)
+        self.play_btn.pack(side='left', padx=5)
+       
+        # Reset button
+        reset_btn = tk.Button(control_frame, text="Reset",
+            font=('Segoe UI', 10),
+            bg=self.colors_ui['bg_card'], fg=self.colors_ui['text_primary'],
+            activebackground=self.colors_ui['bg_hover'],
+            relief='flat', padx=15, pady=8, cursor='hand2',
+            command=self.reset_animation)
+        reset_btn.pack(side='left', padx=5)
+       
+        # Step forward button
+        step_btn = tk.Button(control_frame, text="Step >>",
+            font=('Segoe UI', 10),
+            bg=self.colors_ui['bg_card'], fg=self.colors_ui['text_primary'],
+            activebackground=self.colors_ui['bg_hover'],
+            relief='flat', padx=15, pady=8, cursor='hand2',
+            command=self.step_animation)
+        step_btn.pack(side='left', padx=5)
+       
+        # Speed control
+        speed_frame = tk.Frame(control_frame, bg=self.colors_ui['bg_secondary'])
+        speed_frame.pack(side='left', padx=(20, 0))
+       
+        tk.Label(speed_frame, text="Speed:", font=('Segoe UI', 10),
+                bg=self.colors_ui['bg_secondary'], fg=self.colors_ui['text_primary']).pack(side='left')
+       
+        self.speed_var = tk.StringVar(value="1x")
+        speed_combo = ttk.Combobox(speed_frame, textvariable=self.speed_var,
+                                   values=["0.5x", "1x", "2x", "3x"], width=6, state='readonly')
+        speed_combo.pack(side='left', padx=5)
+        speed_combo.bind('<<ComboboxSelected>>', self.update_animation_speed)
+       
+        # Progress indicator
+        self.progress_label = tk.Label(control_frame, text="Step: 0 / 0",
+            font=('Segoe UI', 10),
+            bg=self.colors_ui['bg_secondary'],
+            fg=self.colors_ui['text_secondary'])
+        self.progress_label.pack(side='right', padx=10)
+       
+        # Main animation area
+        animation_area = tk.Frame(parent, bg=self.colors_ui['bg_primary'])
+        animation_area.pack(fill='both', expand=True)
+       
+        gantt_frame = tk.Frame(animation_area, bg=self.colors_ui['bg_secondary'], padx=15, pady=10)
+        gantt_frame.pack(fill='both', expand=True, pady=(0, 10))
+       
+        tk.Label(gantt_frame, text="CPU Timeline", font=('Segoe UI', 11, 'bold'),
+                bg=self.colors_ui['bg_secondary'], fg=self.colors_ui['accent_primary']).pack(anchor='w')
+       
+        # Matplotlib figure for animation with dark theme
+        self.anim_fig, self.anim_ax = plt.subplots(figsize=(10, 2.5))
+        self.anim_fig.patch.set_facecolor(self.colors_ui['bg_secondary'])
+        self.anim_ax.set_facecolor(self.colors_ui['bg_card'])
+        self.anim_canvas = FigureCanvasTkAgg(self.anim_fig, gantt_frame)
+        self.anim_canvas.get_tk_widget().pack(fill='both', expand=True)
+       
+        queue_frame = tk.Frame(animation_area, bg=self.colors_ui['bg_secondary'], padx=15, pady=12)
+        queue_frame.pack(fill='x', pady=(0, 10))
+       
+        # Ready Queue header with icon-like decoration
+        queue_header = tk.Frame(queue_frame, bg=self.colors_ui['bg_secondary'])
+        queue_header.pack(fill='x', pady=(0, 10))
+       
+        tk.Label(queue_header, text="Ready Queue", font=('Segoe UI', 12, 'bold'),
+                bg=self.colors_ui['bg_secondary'], fg=self.colors_ui['accent_primary']).pack(side='left')
+       
+        # Queue count label
+        self.queue_count_label = tk.Label(queue_header, text="0 processes waiting",
+                                          font=('Segoe UI', 9),
+                                          bg=self.colors_ui['bg_secondary'],
+                                          fg=self.colors_ui['text_muted'])
+        self.queue_count_label.pack(side='right')
+       
+        # Visual queue container with border
+        queue_visual_frame = tk.Frame(queue_frame, bg=self.colors_ui['bg_card'],
+                                      highlightbackground=self.colors_ui['border'],
+                                      highlightthickness=1, padx=15, pady=12)
+        queue_visual_frame.pack(fill='x', pady=5)
+       
+        # CPU indicator on the left
+        cpu_frame = tk.Frame(queue_visual_frame, bg=self.colors_ui['bg_card'])
+        cpu_frame.pack(side='left', padx=(0, 15))
+       
+        tk.Label(cpu_frame, text="CPU", font=('Segoe UI', 8, 'bold'),
+                bg=self.colors_ui['bg_card'], fg=self.colors_ui['text_muted']).pack()
+       
+        self.cpu_indicator = tk.Frame(cpu_frame, bg=self.colors_ui['accent_primary'],
+                                      width=50, height=40)
+        self.cpu_indicator.pack(pady=5)
+        self.cpu_indicator.pack_propagate(False)
+       
+        self.cpu_process_label = tk.Label(self.cpu_indicator, text="--",
+                                          font=('Segoe UI', 10, 'bold'),
+                                          bg=self.colors_ui['accent_primary'], fg='white')
+        self.cpu_process_label.place(relx=0.5, rely=0.5, anchor='center')
+       
+        # Arrow from queue to CPU
+        tk.Label(queue_visual_frame, text="◄", font=('Segoe UI', 16),
+                bg=self.colors_ui['bg_card'], fg=self.colors_ui['accent_warning']).pack(side='left', padx=5)
+       
+        # Queue container
+        self.queue_container = tk.Frame(queue_visual_frame, bg=self.colors_ui['bg_card'])
+        self.queue_container.pack(side='left', fill='x', expand=True, padx=10)
+       
+        self.queue_widgets = []
+        self.update_queue_display([])
+       
+        # Arrow indicating queue direction
+        queue_direction = tk.Frame(queue_visual_frame, bg=self.colors_ui['bg_card'])
+        queue_direction.pack(side='right', padx=(10, 0))
+       
+        tk.Label(queue_direction, text="◄ Entry", font=('Segoe UI', 8),
+                bg=self.colors_ui['bg_card'], fg=self.colors_ui['text_muted']).pack()
+       
+        status_frame = tk.Frame(animation_area, bg=self.colors_ui['bg_secondary'], padx=15, pady=12)
+        status_frame.pack(fill='x', pady=(0, 10))
+       
+        tk.Label(status_frame, text="Current Status", font=('Segoe UI', 11, 'bold'),
+                bg=self.colors_ui['bg_secondary'], fg=self.colors_ui['accent_primary']).pack(anchor='w', pady=(0, 10))
+       
+        status_inner = tk.Frame(status_frame, bg=self.colors_ui['bg_secondary'])
+        status_inner.pack(fill='x')
+       
+        # Time display
+        time_frame = tk.Frame(status_inner, bg=self.colors_ui['bg_secondary'])
+        time_frame.pack(side='left', padx=20)
+        tk.Label(time_frame, text="Time:", font=('Segoe UI', 11, 'bold'),
+                bg=self.colors_ui['bg_secondary'], fg=self.colors_ui['text_primary']).pack(side='left')
+        self.time_label = tk.Label(time_frame, text="0", font=('Segoe UI', 16, 'bold'),
+                                  bg=self.colors_ui['bg_secondary'], fg=self.colors_ui['accent_primary'])
+        self.time_label.pack(side='left', padx=(5, 0))
+       
+        # Running process display
+        running_frame = tk.Frame(status_inner, bg=self.colors_ui['bg_secondary'])
+        running_frame.pack(side='left', padx=20)
+        tk.Label(running_frame, text="Running:", font=('Segoe UI', 11, 'bold'),
+                bg=self.colors_ui['bg_secondary'], fg=self.colors_ui['text_primary']).pack(side='left')
+        self.running_container = tk.Frame(running_frame, bg=self.colors_ui['bg_secondary'])
+        self.running_container.pack(side='left', padx=(5, 0))
+        self.running_label = tk.Label(self.running_container, text="--", font=('Segoe UI', 12, 'bold'),
+                                      bg=self.colors_ui['bg_card'], fg=self.colors_ui['text_primary'], padx=15, pady=5)
+        self.running_label.pack()
+       
+        # Event display
+        event_frame = tk.Frame(status_inner, bg=self.colors_ui['bg_secondary'])
+        event_frame.pack(side='left', padx=20, fill='x', expand=True)
+        tk.Label(event_frame, text="Event:", font=('Segoe UI', 11, 'bold'),
+                bg=self.colors_ui['bg_secondary'], fg=self.colors_ui['text_primary']).pack(side='left')
+        self.event_label = tk.Label(event_frame, text="--", font=('Segoe UI', 10, 'italic'),
+                                   bg=self.colors_ui['bg_secondary'], fg=self.colors_ui['text_secondary'])
+        self.event_label.pack(side='left', padx=(5, 0))
+       
+        remaining_frame = tk.Frame(animation_area, bg=self.colors_ui['bg_secondary'], padx=15, pady=12)
+        remaining_frame.pack(fill='x', pady=(0, 0))
+       
+        tk.Label(remaining_frame, text="Process Status", font=('Segoe UI', 11, 'bold'),
+                bg=self.colors_ui['bg_secondary'], fg=self.colors_ui['accent_primary']).pack(anchor='w', pady=(0, 8))
+       
+        self.remaining_container = tk.Frame(remaining_frame, bg=self.colors_ui['bg_secondary'])
+        self.remaining_container.pack(fill='x')
+       
+        # Initialize animation data
+        self.animation_timeline = result.get('ready_queue_timeline', [])
+        self.animation_gantt = result['gantt_chart']
+        self.total_steps = len(self.animation_timeline)
+        self.progress_label.config(text=f"Step: 0 / {self.total_steps}")
+       
+        # Process colors mapping
+        self.process_colors = {}
+        for i, proc in enumerate(self.processes):
+            color_idx = proc.get('_index', i)
+            self.process_colors[proc['Process']] = self.colors[color_idx % len(self.colors)]
+       
+        # Initialize remaining times tracking
+        self.initial_remaining = {p['Process']: p['Burst Time'] for p in self.processes}
+        self.current_remaining = self.initial_remaining.copy()
+       
+        # Draw initial state
+        self.draw_animated_gantt(0)
+        self.update_remaining_display()
+   
+    def toggle_animation(self):
+        """Toggle play/pause state"""
+        if self.animation_running:
+            self.pause_animation()
+        else:
+            self.play_animation()
+   
+    def play_animation(self):
+        """Start or resume animation"""
+        if self.current_animation_step >= self.total_steps:
+            self.reset_animation()
+       
+        self.animation_running = True
+        self.animation_paused = False
+        self.play_btn.config(text="Pause", bg=self.colors_ui['accent_warning'])
+        self.animate_step()
+   
+    def pause_animation(self):
+        """Pause the animation"""
+        self.animation_running = False
+        self.animation_paused = True
+        self.play_btn.config(text="Play", bg=self.colors_ui['accent_success'])
+        if self.animation_job:
+            self.root.after_cancel(self.animation_job)
+            self.animation_job = None
+   
+    def reset_animation(self):
+        """Reset animation to beginning"""
+        self.pause_animation()
+        self.current_animation_step = 0
+        self.current_remaining = self.initial_remaining.copy()
+        self.progress_label.config(text=f"Step: 0 / {self.total_steps}")
+        self.time_label.config(text="0")
+        self.running_label.config(text="--", bg=self.colors_ui['bg_card'])
+        self.event_label.config(text="Press Play to start")
+        self.update_queue_display([])
+        self.draw_animated_gantt(0)
+        self.update_remaining_display()
+        self.play_btn.config(text="Play", bg=self.colors_ui['accent_success'])
+   
+    def step_animation(self):
+        """Advance animation by one step"""
+        if self.current_animation_step < self.total_steps:
+            self.execute_animation_step()
+   
+    def update_animation_speed(self, event=None):
+        """Update animation speed based on selection"""
+        speed_map = {"0.5x": 2000, "1x": 1000, "2x": 500, "3x": 333}
+        self.animation_speed = speed_map.get(self.speed_var.get(), 1000)
+   
+    def animate_step(self):
+        """Execute one animation step and schedule next"""
+        if not self.animation_running or self.current_animation_step >= self.total_steps:
+            self.animation_running = False
+            self.play_btn.config(text="Play", bg=self.colors_ui['accent_success'])
+            if self.current_animation_step >= self.total_steps:
+                self.event_label.config(text="Animation Complete - All processes finished!")
+            return
+       
+        self.execute_animation_step()
+       
+        self.animation_job = self.root.after(self.animation_speed, self.animate_step)
+   
+    def execute_animation_step(self):
+        """Execute a single animation step"""
+        if self.current_animation_step >= self.total_steps:
+            return
+           
+        step_data = self.animation_timeline[self.current_animation_step]
+        time_val = step_data['Time']
+        running = step_data['Running']
+        queue = step_data['Queue']
+       
+        self.time_label.config(text=str(time_val))
+       
+        if hasattr(self, 'cpu_process_label') and hasattr(self, 'cpu_indicator'):
+            if running:
+                color = self.process_colors.get(running, '#666')
+                self.cpu_indicator.config(bg=color)
+                self.cpu_process_label.config(text=running, bg=color)
+            else:
+                self.cpu_indicator.config(bg=self.colors_ui['bg_card'])
+                self.cpu_process_label.config(text="IDLE", bg=self.colors_ui['bg_card'],
+                                              fg=self.colors_ui['text_muted'])
+       
+        if running:
+            color = self.process_colors.get(running, '#666')
+            self.running_label.config(text=running, bg=color, fg='white')
+        else:
+            self.running_label.config(text="IDLE", bg=self.colors_ui['bg_card'],
+                                     fg=self.colors_ui['text_muted'])
+       
+        if 'Event' in step_data:
+            event = step_data['Event']
+        else:
+            event = self.get_event_description(self.current_animation_step)
+        self.event_label.config(text=event)
+       
+        self.update_queue_display(queue)
+       
+        self.draw_animated_gantt(time_val)
+       
+        if self.current_animation_step > 0:
+            prev_step = self.animation_timeline[self.current_animation_step - 1]
+            prev_running = prev_step['Running']
+            prev_time = prev_step['Time']
+            if prev_running:
+                time_diff = time_val - prev_time
+                self.current_remaining[prev_running] = max(0, self.current_remaining[prev_running] - time_diff)
+       
+        self.update_remaining_display()
+       
+        self.current_animation_step += 1
+        progress_text = f"Step: {self.current_animation_step} / {self.total_steps}"
+        if self.current_animation_step >= self.total_steps:
+            progress_text += " - Complete!"
+        self.progress_label.config(text=progress_text)
+
+    def get_event_description(self, step_idx):
+        """Generate event description for current step"""
+        if step_idx == 0:
+            step_data = self.animation_timeline[step_idx]
+            if step_data['Running']:
+                return f"{step_data['Running']} starts execution"
+            return "Waiting for process arrival"
+       
+        current = self.animation_timeline[step_idx]
+        previous = self.animation_timeline[step_idx - 1]
+       
+        curr_running = current['Running']
+        prev_running = previous['Running']
+       
+        if curr_running != prev_running:
+            if not prev_running:
+                return f"{curr_running} starts execution"
+            elif not curr_running:
+                return f"{prev_running} completed, CPU idle"
+            elif prev_running not in current['Queue'] and self.current_remaining.get(prev_running, 0) <= 0:
+                return f"{prev_running} completed, {curr_running} starts"
+            else:
+                return f"{prev_running} preempted, {curr_running} starts"
+        else:
+            return f"{curr_running} continues execution" if curr_running else "CPU idle"
+   
+    def update_queue_display(self, queue):
+        """Update the ready queue visualization"""
+        for widget in self.queue_widgets:
+            widget.destroy()
+        self.queue_widgets = []
+       
+        if hasattr(self, 'queue_count_label'):
+            count = len(queue) if queue else 0
+            self.queue_count_label.config(text=f"{count} process{'es' if count != 1 else ''} waiting")
+       
+        if hasattr(self, 'cpu_process_label') and hasattr(self, 'current_step'):
+            if self.current_animation_step < len(self.animation_timeline): # Corrected condition
+                step_data = self.animation_timeline[self.current_animation_step]
+                running_proc = step_data['Running']
+                if running_proc:
+                    color = self.process_colors.get(running_proc, '#666')
+                    self.cpu_process_label.config(text=running_proc, bg=color)
+                    if hasattr(self, 'cpu_indicator'):
+                        self.cpu_indicator.config(bg=color)
+                else:
+                    self.cpu_process_label.config(text="IDLE", bg=self.colors_ui['bg_card'], fg=self.colors_ui['text_muted'])
+                    if hasattr(self, 'cpu_indicator'):
+                        self.cpu_indicator.config(bg=self.colors_ui['bg_card'])
+            else:
+                self.cpu_process_label.config(text="--", bg=self.colors_ui['bg_tertiary'])
+                if hasattr(self, 'cpu_indicator'):
+                    self.cpu_indicator.config(bg=self.colors_ui['bg_tertiary'])
+       
+        if not queue:
+            empty_label = tk.Label(self.queue_container, text="(empty - no processes waiting)",
+                                   font=('Segoe UI', 11, 'italic'),
+                                   bg=self.colors_ui['bg_card'],
+                                   fg=self.colors_ui['text_muted'])
+            empty_label.pack(side='left', padx=10, pady=10)
+            self.queue_widgets.append(empty_label)
+        else:
+            front_indicator = tk.Label(self.queue_container, text="[ FRONT ]",
+                                       font=('Segoe UI', 9, 'bold'),
+                                       bg=self.colors_ui['bg_card'],
+                                       fg=self.colors_ui['accent_success'])
+            front_indicator.pack(side='left', padx=(5, 10), pady=10)
+            self.queue_widgets.append(front_indicator)
+           
+            for i, proc_name in enumerate(queue):
+                color = self.process_colors.get(proc_name, '#666')
+               
+                # Container for each process
+                proc_container = tk.Frame(self.queue_container, bg=self.colors_ui['bg_card'])
+                proc_container.pack(side='left', padx=5, pady=5)
+                self.queue_widgets.append(proc_container)
+               
+                # Process badge with fixed size and clear text
+                badge = tk.Label(proc_container,
+                                text=proc_name,
+                                font=('Segoe UI', 14, 'bold'),
+                                bg=color,
+                                fg='white',
+                                width=6,
+                                height=2,
+                                relief='raised',
+                                borderwidth=2)
+                badge.pack()
+               
+                # Position number below
+                pos_label = tk.Label(proc_container,
+                                    text=f"#{i+1}",
+                                    font=('Segoe UI', 9),
+                                    bg=self.colors_ui['bg_card'],
+                                    fg=self.colors_ui['text_secondary'])
+                pos_label.pack(pady=(2, 0))
+               
+                # Arrow between processes
+                if i < len(queue) - 1:
+                    arrow = tk.Label(self.queue_container, text="→",
+                                    font=('Segoe UI', 18, 'bold'),
+                                    bg=self.colors_ui['bg_card'],
+                                    fg=self.colors_ui['text_muted'])
+                    arrow.pack(side='left', padx=3, pady=10)
+                    self.queue_widgets.append(arrow)
+           
+            back_indicator = tk.Label(self.queue_container, text="[ BACK ]",
+                                      font=('Segoe UI', 9, 'bold'),
+                                      bg=self.colors_ui['bg_card'],
+                                      fg=self.colors_ui['accent_warning'])
+            back_indicator.pack(side='left', padx=(10, 5), pady=10)
+            self.queue_widgets.append(back_indicator)
+   
+    def update_remaining_display(self):
+        """Update process remaining times display"""
+        for widget in self.remaining_container.winfo_children():
+            widget.destroy()
+       
+        canvas = tk.Canvas(self.remaining_container, height=70, highlightthickness=0,
+                          bg=self.colors_ui['bg_secondary'])
+        scrollbar = ttk.Scrollbar(self.remaining_container, orient="horizontal", command=canvas.xview)
+        inner_frame = tk.Frame(canvas, bg=self.colors_ui['bg_secondary'])
+       
+        inner_frame.bind("<Configure>", lambda e: canvas.configure(scrollregion=canvas.bbox("all")))
+        canvas.create_window((0, 0), window=inner_frame, anchor="nw")
+        canvas.configure(xscrollcommand=scrollbar.set)
+       
+        for proc in self.processes:
+            name = proc['Process']
+            original = proc['Burst Time']
+            remaining = self.current_remaining.get(name, original)
+            color = self.process_colors.get(name, '#666')
+           
+            proc_frame = tk.Frame(inner_frame, bg=self.colors_ui['bg_secondary'])
+            proc_frame.pack(side='left', padx=12, pady=5)
+           
+            # Process badge
+            badge = tk.Frame(proc_frame, bg=color, padx=8, pady=2)
+            badge.pack()
+            tk.Label(badge, text=name, font=('Segoe UI', 9, 'bold'),
+                    bg=color, fg='white').pack()
+           
+            # Progress bar
+            progress_frame = tk.Frame(proc_frame, bg=self.colors_ui['bg_secondary'])
+            progress_frame.pack(pady=(5, 0))
+           
+            bar_width = 60
+            bar_height = 8
+            bar_canvas = tk.Canvas(progress_frame, width=bar_width, height=bar_height,
+                                   highlightthickness=0, bg=self.colors_ui['bg_card'])
+            bar_canvas.pack()
+           
+            completed = original - remaining
+            progress_pct = (completed / original) * 100 if original > 0 else 100
+            fill_width = int((progress_pct / 100) * bar_width)
+            if fill_width > 0:
+                bar_canvas.create_rectangle(0, 0, fill_width, bar_height, fill=color, outline='')
+           
+            status_text = f"{remaining}/{original}"
+            if remaining == 0:
+                status_text = "Done"
+            tk.Label(progress_frame, text=status_text, font=('Segoe UI', 8),
+                    bg=self.colors_ui['bg_secondary'], fg=self.colors_ui['text_secondary']).pack()
+       
+        canvas.pack(side='top', fill='x', expand=True)
+        scrollbar.pack(side='bottom', fill='x')
+   
+    def draw_animated_gantt(self, current_time):
+        """Draw Gantt chart up to current time"""
+        self.anim_ax.clear()
+       
+        self.anim_ax.set_title("CPU Execution Timeline", fontsize=12, fontweight='bold',
+                              pad=10, color=self.colors_ui['text_primary'])
+        self.anim_ax.set_xlabel("Time", fontsize=10, color=self.colors_ui['text_secondary'])
+       
+        completion_time = self.current_result['completion_time']
+        y_pos = 0.5
+       
+        # Draw completed segments
+        for item in self.animation_gantt:
+            if item['Start'] >= current_time:
+                break
+               
+            process = item['Process']
+            start = item['Start']
+            end = min(item['End'], current_time)
+            duration = end - start
+           
+            if duration <= 0:
+                continue
+           
+            color = self.process_colors.get(process, '#666')
+           
+            rect = Rectangle((start, y_pos - 0.3), duration, 0.6,
+                            facecolor=color,
+                            edgecolor='#333333',
+                            linewidth=1.5)
+            self.anim_ax.add_patch(rect)
+           
+            if duration >= 1:
+                self.anim_ax.text(start + duration/2, y_pos, process,
+                       ha='center', va='center',
+                       fontsize=9, fontweight='bold', color='white')
+       
+        # Current time indicator
+        self.anim_ax.axvline(x=current_time, color=self.colors_ui['accent_danger'], linestyle='-', linewidth=2, alpha=0.8)
+        self.anim_ax.text(current_time, y_pos + 0.5, f't={current_time}',
+                         ha='center', va='bottom', fontsize=9,
+                         color=self.colors_ui['accent_danger'], fontweight='bold')
+       
+        # Future slots as gray
+        for item in self.animation_gantt:
+            if item['Start'] >= current_time:
+                start = item['Start']
+                duration = item['End'] - start
+               
+                rect = Rectangle((start, y_pos - 0.3), duration, 0.6,
+                                facecolor=self.colors_ui['bg_hover'],
+                                edgecolor=self.colors_ui['border'],
+                                linewidth=1,
+                                linestyle='--')
+                self.anim_ax.add_patch(rect)
+       
+        # Configure axes with dark theme
+        self.anim_ax.set_xlim(-0.5, completion_time + 1)
+        self.anim_ax.set_ylim(0, 1.2)
+        self.anim_ax.set_yticks([])
+        self.anim_ax.spines['top'].set_visible(False)
+        self.anim_ax.spines['right'].set_visible(False)
+        self.anim_ax.spines['left'].set_visible(False)
+        self.anim_ax.spines['bottom'].set_color(self.colors_ui['border'])
+        self.anim_ax.tick_params(colors=self.colors_ui['text_secondary'])
+        self.anim_ax.grid(axis='x', alpha=0.3, linestyle=':', color=self.colors_ui['border'])
+       
+        # Time markers
+        for t in range(0, completion_time + 1):
+            self.anim_ax.text(t, y_pos - 0.45, str(t),
+                   ha='center', va='top', fontsize=8, color=self.colors_ui['text_muted'])
+       
+        self.anim_fig.tight_layout()
+        self.anim_canvas.draw()
+
+    def create_results_table(self, parent, result):
+        """Create a formatted results table with scrollbar"""
+        title = tk.Label(parent, text="Process Scheduling Results",
+            font=('Segoe UI', 16, 'bold'),
+            bg=self.colors_ui['bg_primary'],
+            fg=self.colors_ui['text_primary'])
+        title.pack(pady=(0, 15))
+       
+        table_container = tk.Frame(parent, bg=self.colors_ui['bg_secondary'])
+        table_container.pack(fill='both', expand=True)
+       
+        canvas = tk.Canvas(table_container, highlightthickness=0, bg=self.colors_ui['bg_secondary'])
+        scrollbar_y = ttk.Scrollbar(table_container, orient="vertical", command=canvas.yview)
+        scrollbar_x = ttk.Scrollbar(table_container, orient="horizontal", command=canvas.xview)
+        table_frame = tk.Frame(canvas, bg=self.colors_ui['bg_secondary'])
+       
+        table_frame.bind("<Configure>", lambda e: canvas.configure(scrollregion=canvas.bbox("all")))
+        canvas.create_window((0, 0), window=table_frame, anchor="nw")
+        canvas.configure(yscrollcommand=scrollbar_y.set, xscrollcommand=scrollbar_x.set)
+       
+        # Column headers
+        columns = ['Process', 'Arrival\nTime', 'Burst\nTime', 'Completion\nTime',
+                  'Turnaround\nTime', 'Waiting\nTime']
+        if self.algorithm == 'Priority':
+            columns.insert(3, 'Priority')
+       
+        for col_idx, col_name in enumerate(columns):
+            header = tk.Label(table_frame, text=col_name,
+                font=('Segoe UI', 10, 'bold'),
+                bg=self.colors_ui['accent_primary'], fg='white',
+                padx=20, pady=10)
+            header.grid(row=0, column=col_idx, sticky='nsew', padx=1, pady=1)
+            table_frame.columnconfigure(col_idx, weight=1)
+       
+        sorted_processes = sorted(self.processes, key=lambda x: x.get('_index', 0))
+       
+        # Data rows
+        for row_idx, proc in enumerate(sorted_processes, 1):
+            name = proc['Process']
+            color_idx = proc.get('_index', row_idx - 1)
+            color = self.colors[color_idx % len(self.colors)]
+            row_bg = self.colors_ui['bg_card'] if row_idx % 2 == 0 else self.colors_ui['bg_secondary']
+           
+            # Process name with color
+            proc_frame = tk.Frame(table_frame, bg=row_bg, padx=10, pady=8)
+            proc_frame.grid(row=row_idx, column=0, sticky='nsew', padx=1, pady=1)
+            badge = tk.Frame(proc_frame, bg=color, padx=10, pady=4)
+            badge.pack()
+            tk.Label(badge, text=name, font=('Segoe UI', 10, 'bold'),
+                    bg=color, fg='white').pack()
+           
+            # Data cells
+            values = [
+                str(proc['Arrival Time']),
+                str(proc['Burst Time']),
+            ]
+           
+            if self.algorithm == 'Priority':
+                values.append(str(proc['Priority']))
+           
+            values.extend([
+                str(result['completion_times'][name]),
+                str(result['turnaround_times'][name]),
+                str(result['waiting_times'][name])
+            ])
+           
+            for col_idx, value in enumerate(values, 1):
+                cell = tk.Label(table_frame, text=value,
+                    font=('Segoe UI', 11),
+                    bg=row_bg, fg=self.colors_ui['text_primary'],
+                    padx=15, pady=10)
+                cell.grid(row=row_idx, column=col_idx, sticky='nsew', padx=1, pady=1)
+       
+        scrollbar_y.pack(side='right', fill='y')
+        scrollbar_x.pack(side='bottom', fill='x')
+        canvas.pack(side='left', fill='both', expand=True)
+
+    def draw_gantt_chart(self, ax, gantt_data, completion_time):
+        """Draw an improved Gantt chart with dark theme"""
+        ax.set_title("CPU Gantt Chart", fontsize=14, fontweight='bold',
+                    pad=15, color=self.colors_ui['text_primary'])
+        ax.set_xlabel("Time", fontsize=11, color=self.colors_ui['text_secondary'])
+        ax.set_ylabel("Execution Timeline", fontsize=11, color=self.colors_ui['text_secondary'])
+       
+        # Create color mapping
+        process_colors = {}
+        for i, proc in enumerate(self.processes):
+            color_idx = proc.get('_index', i)
+            process_colors[proc['Process']] = self.colors[color_idx % len(self.colors)]
+       
+        y_pos = 0.5
+       
+        for item in gantt_data:
+            process = item['Process']
+            start = item['Start']
+            duration = item['End'] - start
+           
+            rect = Rectangle((start, y_pos - 0.3), duration, 0.6,
+                            facecolor=process_colors[process],
+                            edgecolor='#333333',
+                            linewidth=1.5)
+            ax.add_patch(rect)
+           
+            ax.text(start + duration/2, y_pos, process,
+                   ha='center', va='center',
+                   fontsize=10, fontweight='bold', color='white')
+       
+        # Time markers
+        for item in gantt_data:
+            ax.axvline(x=item['Start'], color=self.colors_ui['border'], linestyle='--', linewidth=0.5, alpha=0.7)
+            ax.text(item['Start'], y_pos - 0.45, str(item['Start']),
+                   ha='center', va='top', fontsize=9, color=self.colors_ui['text_muted'])
+       
+        ax.axvline(x=completion_time, color=self.colors_ui['border'], linestyle='--', linewidth=0.5, alpha=0.7)
+        ax.text(completion_time, y_pos - 0.45, str(completion_time),
+               ha='center', va='top', fontsize=9, color=self.colors_ui['text_muted'])
+       
+        ax.set_xlim(-0.5, completion_time + 1)
+        ax.set_ylim(0, 1)
+        ax.set_yticks([])
+        ax.spines['top'].set_visible(False)
+        ax.spines['right'].set_visible(False)
+        ax.spines['left'].set_visible(False)
+        ax.spines['bottom'].set_color(self.colors_ui['border'])
+        ax.tick_params(colors=self.colors_ui['text_secondary'])
+        ax.grid(axis='x', alpha=0.3, linestyle=':', color=self.colors_ui['border'])
+       
+        # Legend
+        legend_elements = [plt.Rectangle((0, 0), 1, 1, facecolor=process_colors[proc['Process']],
+                                         edgecolor='#333', label=proc['Process'])
+                         for proc in self.processes]
+        legend = ax.legend(handles=legend_elements, loc='upper right', ncol=min(5, len(self.processes)),
+                 fontsize=9, framealpha=0.9, facecolor=self.colors_ui['bg_card'],
+                 edgecolor=self.colors_ui['border'], labelcolor=self.colors_ui['text_primary'])
+   
+    def create_summary(self, parent, result):
+        """Create summary statistics display"""
+        canvas = tk.Canvas(parent, bg=self.colors_ui['bg_primary'], highlightthickness=0)
+        scrollbar = ttk.Scrollbar(parent, orient='vertical', command=canvas.yview)
+        scrollable_frame = tk.Frame(canvas, bg=self.colors_ui['bg_primary'])
+       
+        scrollable_frame.bind(
+            "<Configure>",
+            lambda e: canvas.configure(scrollregion=canvas.bbox("all"))
+        )
+       
+        canvas.create_window((0, 0), window=scrollable_frame, anchor='nw')
+        canvas.configure(yscrollcommand=scrollbar.set)
+       
+        # Enable mousewheel scrolling
+        def on_mousewheel(event):
+            canvas.yview_scroll(int(-1*(event.delta/120)), "units")
+        canvas.bind_all("<MouseWheel>", on_mousewheel)
+       
+        canvas.pack(side='left', fill='both', expand=True)
+        scrollbar.pack(side='right', fill='y')
+       
+        title = tk.Label(scrollable_frame, text="Performance Metrics",
+            font=('Segoe UI', 18, 'bold'),
+            bg=self.colors_ui['bg_primary'],
+            fg=self.colors_ui['text_primary'])
+        title.pack(pady=(0, 25))
+       
+        # Calculate metrics
+        n = len(self.processes)
+        avg_waiting = sum(result['waiting_times'].values()) / n if n > 0 else 0
+        avg_turnaround = sum(result['turnaround_times'].values()) / n if n > 0 else 0
+        total_time = result['completion_time']
+        throughput = n / total_time if total_time > 0 else 0
+       
+        total_burst = sum(p['Burst Time'] for p in self.processes)
+        first_arrival = min(p['Arrival Time'] for p in self.processes) if self.processes else 0
+        cpu_utilization = (total_burst / (total_time - first_arrival)) * 100 if total_time > first_arrival else 100
+       
+        metrics_frame = tk.Frame(scrollable_frame, bg=self.colors_ui['bg_primary'])
+        metrics_frame.pack(fill='x', pady=10)
+       
+        metrics = [
+            ("Average Waiting Time", f"{avg_waiting:.2f}", "time units", self.colors_ui['accent_primary']),
+            ("Average Turnaround Time", f"{avg_turnaround:.2f}", "time units", self.colors_ui['accent_secondary']),
+            ("Total Completion Time", f"{total_time}", "time units", self.colors_ui['accent_success']),
+            ("Throughput", f"{throughput:.3f}", "processes/time unit", self.colors_ui['accent_warning']),
+            ("CPU Utilization", f"{cpu_utilization:.1f}%", "", self.colors_ui['accent_danger']),
+        ]
+       
+        for metric_name, metric_value, unit, accent_color in metrics:
+            metric_card = tk.Frame(metrics_frame, bg=self.colors_ui['bg_secondary'], padx=20, pady=15)
+            metric_card.pack(fill='x', pady=6)
+           
+            # Left accent bar
+            accent_bar = tk.Frame(metric_card, bg=accent_color, width=4)
+            accent_bar.pack(side='left', fill='y', padx=(0, 15))
+           
+            # Content
+            content_frame = tk.Frame(metric_card, bg=self.colors_ui['bg_secondary'])
+            content_frame.pack(side='left', fill='x', expand=True)
+           
+            tk.Label(content_frame, text=metric_name,
+                font=('Segoe UI', 10),
+                bg=self.colors_ui['bg_secondary'],
+                fg=self.colors_ui['text_secondary']).pack(anchor='w')
+           
+            value_frame = tk.Frame(content_frame, bg=self.colors_ui['bg_secondary'])
+            value_frame.pack(anchor='w', pady=(3, 0))
+           
+            tk.Label(value_frame, text=metric_value,
+                font=('Segoe UI', 18, 'bold'),
+                bg=self.colors_ui['bg_secondary'],
+                fg=accent_color).pack(side='left')
+           
+            if unit:
+                tk.Label(value_frame, text=f" {unit}",
+                    font=('Segoe UI', 10),
+                    bg=self.colors_ui['bg_secondary'],
+                    fg=self.colors_ui['text_muted']).pack(side='left', pady=(5, 0))
+       
+        algo_card = tk.Frame(scrollable_frame, bg=self.colors_ui['bg_secondary'], padx=20, pady=15)
+        algo_card.pack(fill='x', pady=(25, 0))
+       
+        algo_names = {'SRTF': 'SRTF (Preemptive SJF)', 'Priority': 'Preemptive Priority', 'RR': 'Round Robin'}
+       
+        tk.Label(algo_card, text="Algorithm Configuration",
+            font=('Segoe UI', 12, 'bold'),
+            bg=self.colors_ui['bg_secondary'],
+            fg=self.colors_ui['text_primary']).pack(anchor='w', pady=(0, 10))
+       
+        config_items = [
+            ("Algorithm", algo_names[self.algorithm]),
+            ("Variant", self.variant.get() if self.variant else 'v1'),
+        ]
+       
+        if self.algorithm == 'RR':
+            config_items.append(("Time Quantum", str(self.quantum)))
+       
+        for label, value in config_items:
+            row = tk.Frame(algo_card, bg=self.colors_ui['bg_secondary'])
+            row.pack(fill='x', pady=3)
+           
+            tk.Label(row, text=f"{label}:",
+                font=('Segoe UI', 10),
+                bg=self.colors_ui['bg_secondary'],
+                fg=self.colors_ui['text_muted']).pack(side='left')
+           
+            tk.Label(row, text=value,
+                font=('Segoe UI', 10, 'bold'),
+                bg=self.colors_ui['bg_secondary'],
+                fg=self.colors_ui['text_primary']).pack(side='left', padx=(8, 0))
+   
+    def create_calculation_steps(self, parent, result):
+        """Show step-by-step calculation process"""
+        text_frame = tk.Frame(parent, bg=self.colors_ui['bg_primary'])
+        text_frame.pack(fill='both', expand=True)
+       
+        text_widget = tk.Text(text_frame, wrap='word', font=('Consolas', 10),
+                             bg=self.colors_ui['bg_secondary'],
+                             fg=self.colors_ui['text_primary'],
+                             insertbackground=self.colors_ui['text_primary'],
+                             selectbackground=self.colors_ui['accent_primary'],
+                             padx=20, pady=20,
+                             relief='flat')
+        scrollbar = ttk.Scrollbar(text_frame, orient='vertical', command=text_widget.yview)
+        text_widget.configure(yscrollcommand=scrollbar.set)
+       
+        algo_names = {'SRTF': 'SRTF (Preemptive SJF)', 'Priority': 'Preemptive Priority', 'RR': 'Round Robin'}
+       
+        content = f"""{'='*60}
+SCHEDULING CALCULATION STEPS
+Algorithm: {algo_names[self.algorithm]}
+Variant: {self.variant.get() if self.variant else 'v1'}
+{'='*60}
+
+PROCESS INPUT DATA:
+{'-'*40}
+"""
+        sorted_procs = sorted(self.processes, key=lambda x: x.get('_index', 0))
+        for proc in sorted_procs:
+            content += f"  {proc['Process']}: Arrival={proc['Arrival Time']}, Burst={proc['Burst Time']}"
+            if self.algorithm == 'Priority':
+                content += f", Priority={proc['Priority']}"
+            content += "\n"
+       
+        content += f"""
+GANTT CHART TIMELINE:
+{'-'*40}
+"""
+        for item in result['gantt_chart']:
+            content += f"  [{item['Start']:3d} - {item['End']:3d}] : {item['Process']}\n"
+       
+        content += f"""
+FINAL RESULTS:
+{'-'*40}
+{'Process':<10} {'CT':>6} {'TAT':>6} {'WT':>6}
+{'-'*40}
+"""
+        for proc in sorted_procs:
+            name = proc['Process']
+            ct = result['completion_times'][name]
+            tat = result['turnaround_times'][name]
+            wt = result['waiting_times'][name]
+            content += f"{name:<10} {ct:>6} {tat:>6} {wt:>6}\n"
+       
+        n = len(self.processes)
+        avg_wt = sum(result['waiting_times'].values()) / n if n > 0 else 0
+        avg_tat = sum(result['turnaround_times'].values()) / n if n > 0 else 0
+       
+        content += f"""
+{'-'*40}
+AVERAGES:
+  Average Waiting Time: {avg_wt:.2f}
+  Average Turnaround Time: {avg_tat:.2f}
+{'='*60}
+
+FORMULAS USED:
+  Turnaround Time (TAT) = Completion Time - Arrival Time
+  Waiting Time (WT) = Turnaround Time - Burst Time
+"""
+       
+        text_widget.insert('1.0', content)
+        text_widget.configure(state='disabled')
+       
+        scrollbar.pack(side='right', fill='y')
+        text_widget.pack(side='left', fill='both', expand=True)
+   
+    def clear_window(self):
+        """Clear all widgets from the window"""
+        for widget in self.root.winfo_children():
+            widget.destroy()
+
+
+def main():
+    root = tk.Tk()
+    app = SchedulingCalculator(root)
+    app.create_initial_screen()
+    root.mainloop()
+
+if __name__ == "__main__":
+    main()
